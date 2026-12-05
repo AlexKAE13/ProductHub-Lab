@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${existing == null} ? #{crm.deal.new} : #{crm.deal.edit}"></title></head>
+<body>
+<main class="content">
+    <p><a th:if="${existing == null}" th:href="@{/crm/deals}" th:text="#{crm.deals}"></a>
+        <a th:if="${existing != null}" th:href="@{/crm/deals/{id}(id=${existing.id})}" th:text="${existing.name}"></a></p>
+    <h1 th:text="${existing == null} ? #{crm.deal.new} : #{crm.deal.edit}"></h1>
+    <form class="block" method="post" th:object="${form}" th:action="@{${existing == null ? '/crm/deals' : '/crm/deals/' + existing.id + '/edit'}}">
+        <p class="error" role="alert" th:if="${error != null}" th:text="#{${error}}"></p>
+        <p class="error" role="alert" th:if="${#fields.hasAnyErrors()}" th:text="#{crm.error.fields}"></p>
+        <input type="hidden" th:field="*{version}">
+        <div class="field"><label for="name" th:text="#{crm.deal.name}"></label><input th:field="*{name}" maxlength="200" required></div>
+        <div class="field-row">
+            <div class="field"><label for="companyId" th:text="#{crm.deal.company}"></label><select th:field="*{companyId}" required>
+                <option value=""></option><option th:each="c : ${companies}" th:value="${c.id}" th:text="${c.name}"></option>
+            </select></div>
+            <div class="field"><label for="siteId" th:text="#{crm.deal.site}"></label><select th:field="*{siteId}">
+                <option value="" th:text="#{crm.deal.noSite}"></option><option th:each="s : ${sites}" th:value="${s.id}" th:text="${s.name}"></option>
+            </select></div>
+        </div>
+        <div class="field-row">
+            <div class="field"><label for="ownerId" th:text="#{crm.owner}"></label><select th:field="*{ownerId}" required>
+                <option value=""></option><option th:each="m : ${managers}" th:value="${m.id}" th:text="${m.name}"></option>
+            </select></div>
+            <div class="field"><label for="direction" th:text="#{crm.direction}"></label><input th:field="*{direction}" maxlength="80" required></div>
+            <div class="field" th:if="${existing == null}"><label for="pipelineId" th:text="#{crm.pipeline}"></label><select th:field="*{pipelineId}" required>
+                <option value=""></option><option th:each="p : ${pipelines}" th:value="${p.id}" th:text="${p.name}"></option>
+            </select></div>
+            <input th:if="${existing != null}" type="hidden" th:field="*{pipelineId}">
+        </div>
+        <div class="field"><label for="description" th:text="#{crm.deal.description}"></label><textarea th:field="*{description}" rows="4" maxlength="3000"></textarea></div>
+        <div class="field-row">
+            <div class="field"><label for="productClass" th:text="#{crm.deal.productClass}"></label><input th:field="*{productClass}" maxlength="120"></div>
+            <div class="field"><label for="specificationUrl" th:text="#{crm.deal.specification}"></label><input type="url" th:field="*{specificationUrl}" maxlength="500"></div>
+            <div class="field"><label for="expectedDateSource" th:text="#{crm.deal.expectedDate}"></label><input th:field="*{expectedDateSource}" maxlength="200"></div>
+        </div>
+        <div class="field-row">
+            <div class="field"><label for="registrationRef" th:text="#{crm.deal.registration}"></label><input th:field="*{registrationRef}" maxlength="200"></div>
+            <div class="field"><label for="registrationStatus" th:text="#{crm.deal.registrationStatus}"></label><input th:field="*{registrationStatus}" maxlength="120"></div>
+            <div class="field"><label for="registrationUntil" th:text="#{crm.deal.registrationUntil}"></label><input type="date" id="registrationUntil" name="registrationUntil" th:value="${form.registrationUntil}"></div>
+        </div>
+        <div class="field-row">
+            <div class="field"><label for="amount" th:text="#{crm.deal.amount}"></label><input type="number" step="0.01" min="0" th:field="*{amount}"></div>
+            <div class="field"><label for="currency" th:text="#{crm.deal.currency}"></label><input th:field="*{currency}" maxlength="3" placeholder="RUB" pattern="[A-Za-z]{3}"></div>
+        </div>
+        <button type="submit" class="btn primary" th:text="#{common.save}"></button>
+    </form>
+</main>
+</body>
+</html>

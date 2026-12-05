@@ -3,7 +3,10 @@
 <head><title th:text="${detail.company.name}"></title></head>
 <body>
 <main class="content wide" th:with="company=${detail.company}">
-    <p><a th:href="@{/crm/companies}" th:text="#{crm.companies}"></a></p>
+    <p class="actions">
+        <a th:href="@{/crm/companies}" th:text="#{crm.companies}"></a>
+        <a th:href="@{/crm/deals(company=${company.id})}" th:text="#{crm.deal.companyDeals}"></a>
+    </p>
     <div class="page-head">
         <h1 th:text="${company.name}"></h1>
         <a class="btn" th:unless="${editing}" th:href="@{/crm/companies/{id}(id=${company.id},edit=true)}" th:text="#{common.edit}"></a>

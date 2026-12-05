@@ -3,6 +3,7 @@
 <head><title th:text="#{crm.companies}"></title></head>
 <body>
 <main class="content wide">
+    <nav th:replace="~{crm/navigation :: links}"></nav>
     <div class="page-head">
         <h1 th:text="#{crm.companies}"></h1>
         <a class="btn primary" th:href="@{/crm/companies/new}" th:text="#{crm.company.new}"></a>

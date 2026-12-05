@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${draft.pipeline.name}"></title></head>
+<body>
+<main class="content wide" th:with="p=${draft.pipeline}">
+    <p><a th:href="@{/crm/pipelines}" th:text="#{crm.pipelines}"></a></p>
+    <div class="page-head">
+        <div><h1 th:text="${p.name}"></h1><p class="muted" th:text="#{crm.pipeline.draft}"></p></div>
+        <form method="post" th:action="@{/crm/pipelines/{id}/publish(id=${p.id})}">
+            <input type="hidden" name="revision" th:value="${p.draftVersion}">
+            <button type="submit" class="btn primary" th:text="#{crm.pipeline.publish}"></button>
+        </form>
+    </div>
+    <p class="error" role="alert" th:if="${error != null}" th:text="#{${error}}"></p>
+    <section class="block">
+        <h2 th:text="#{crm.pipeline.stages}"></h2>
+        <div class="block" th:each="s : ${draft.stages}">
+            <p class="muted" th:text="${s.active} ? #{crm.pipeline.openDeals(${s.openDeals})} : #{crm.pipeline.stageDraft}"></p>
+            <form class="filters" method="post" th:action="@{/crm/pipelines/{id}/stages/{stage}(id=${p.id},stage=${s.id})}">
+                <input type="hidden" name="revision" th:value="${p.draftVersion}">
+                <label><span th:text="#{crm.name}"></span><input name="name" th:value="${s.draftName}" maxlength="120" required></label>
+                <label class="grow"><span th:text="#{crm.pipeline.hint}"></span><input name="hint" th:value="${s.draftHint}" maxlength="300"></label>
+                <label><span th:text="#{crm.deal.order}"></span><input type="number" name="order" min="0" max="10000" th:value="${s.draftOrder}" required></label>
+                <label class="check"><input type="checkbox" name="active" value="true" th:checked="${s.draftActive}"><span th:text="#{crm.pipeline.active}"></span></label>
+                <label><span th:text="#{crm.pipeline.replacement}"></span><select name="replacement">
+                    <option value=""></option>
+                    <option th:each="to : ${draft.stages}" th:if="${to.draftActive and to.id != s.id}"
+                            th:value="${to.id}" th:text="${to.draftName}" th:selected="${to.id == s.replacementId}"></option>
+                </select></label>
+                <button class="btn" type="submit" th:text="#{common.save}"></button>
+            </form>
+        </div>
+        <form class="filters" method="post" th:action="@{/crm/pipelines/{id}/stages(id=${p.id})}">
+            <input type="hidden" name="revision" th:value="${p.draftVersion}">
+            <label><span th:text="#{crm.name}"></span><input name="name" maxlength="120" required></label>
+            <label class="grow"><span th:text="#{crm.pipeline.hint}"></span><input name="hint" maxlength="300"></label>
+            <label><span th:text="#{crm.deal.order}"></span><input type="number" name="order" min="0" max="10000" th:value="${(draft.stages.size() + 1) * 10}" required></label>
+            <button class="btn" type="submit" th:text="#{crm.pipeline.addStage}"></button>
+        </form>
+    </section>
+    <section class="block">
+        <h2 th:text="#{crm.pipeline.rules}"></h2>
+        <table class="table" th:unless="${draft.rules.isEmpty()}">
+            <thead><tr><th th:text="#{crm.pipeline.from}"></th><th th:text="#{crm.pipeline.to}"></th><th th:text="#{crm.pipeline.required}"></th>
+                <th th:text="#{crm.deal.next}"></th><th th:text="#{crm.pipeline.autoTask}"></th><th></th></tr></thead>
+            <tbody><tr th:each="r : ${draft.rules}">
+                <td><span th:each="s : ${draft.stages}" th:if="${r.fromStage == s.id}" th:text="${s.draftName}"></span></td>
+                <td><span th:each="s : ${draft.stages}" th:if="${r.toStage == s.id}" th:text="${s.draftName}"></span></td>
+                <td><span th:if="${!r.requiredField.isEmpty()}" th:text="#{${'crm.pipeline.required.' + r.requiredField}}"></span></td>
+                <td><span th:if="${r.needsNext}" th:text="#{crm.pipeline.needsNext}"></span></td>
+                <td th:text="${r.taskTitle}"></td>
+                <td><form method="post" th:action="@{/crm/pipelines/{id}/rules/remove(id=${p.id})}">
+                    <input type="hidden" name="revision" th:value="${p.draftVersion}">
+                    <input type="hidden" name="from" th:value="${r.fromStage}"><input type="hidden" name="to" th:value="${r.toStage}">
+                    <button class="btn" th:text="#{crm.pipeline.removeRule}"></button>
+                </form></td>
+            </tr></tbody>
+        </table>
+        <form class="filters" method="post" th:if="${draft.stages.size() > 1}" th:action="@{/crm/pipelines/{id}/rules(id=${p.id})}">
+            <input type="hidden" name="revision" th:value="${p.draftVersion}">
+            <label><span th:text="#{crm.pipeline.from}"></span><select name="from" required>
+                <option value=""></option><option th:each="s : ${draft.stages}" th:if="${s.draftActive}" th:value="${s.id}" th:text="${s.draftName}"></option>
+            </select></label>
+            <label><span th:text="#{crm.pipeline.to}"></span><select name="to" required>
+                <option value=""></option><option th:each="s : ${draft.stages}" th:if="${s.draftActive}" th:value="${s.id}" th:text="${s.draftName}"></option>
+            </select></label>
+            <label><span th:text="#{crm.pipeline.required}"></span><select name="requiredField">
+                <option value=""></option><option th:each="f : ${requirements}" th:value="${f}" th:text="#{${'crm.pipeline.required.' + f.name()}}"></option>
+            </select></label>
+            <label class="check"><input type="checkbox" name="needsNext" value="true"><span th:text="#{crm.pipeline.needsNext}"></span></label>
+            <label><span th:text="#{crm.pipeline.autoTask}"></span><input name="taskTitle" maxlength="180"></label>
+            <label><span th:text="#{crm.pipeline.taskDays}"></span><input type="number" name="taskDays" min="0" max="365" value="0" required></label>
+            <label><span th:text="#{crm.deal.assignee}"></span><select name="taskAssignee">
+                <option th:each="a : ${assignees}" th:value="${a}" th:text="#{${'crm.pipeline.assignee.' + a.name()}}"></option>
+            </select></label>
+            <button class="btn" type="submit" th:text="#{crm.pipeline.saveRule}"></button>
+        </form>
+    </section>
+    <section class="block" th:unless="${draft.stages.isEmpty()}">
+        <h2 th:text="#{crm.pipeline.preview}"></h2>
+        <div th:if="${transitionPreview != null}" role="status">
+            <p th:text="#{crm.pipeline.preview.ok}"></p>
+            <p th:if="${transitionPreview.deadline != null}"
+               th:text="#{crm.pipeline.preview.task(${transitionPreview.taskTitle},${#temporals.format(transitionPreview.deadline, 'dd.MM.yyyy')})}"></p>
+        </div>
+        <form class="filters" method="post" th:action="@{/crm/pipelines/{id}/preview(id=${p.id})}">
+            <label><span th:text="#{crm.deal.number}"></span><input name="number" placeholder="CRM-1" pattern="([Cc][Rr][Mm]-)?[0-9]{1,18}" required></label>
+            <label><span th:text="#{crm.pipeline.to}"></span><select name="stage" required>
+                <option value=""></option>
+                <option th:each="s : ${draft.stages}" th:if="${s.draftActive}" th:value="${s.id}" th:text="${s.draftName}"></option>
+            </select></label>
+            <button type="submit" class="btn" th:text="#{crm.pipeline.preview.action}"></button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

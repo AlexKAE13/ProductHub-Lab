@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{crm.deal.work}"></title></head>
+<body>
+<main class="content wide">
+    <nav th:replace="~{crm/navigation :: links}"></nav>
+    <h1 th:text="#{crm.deal.work}"></h1>
+    <nav class="actions">
+        <a th:each="v : ${modes}" class="btn" th:classappend="${v == mode} ? 'primary'"
+           th:href="@{/crm/deals/work(view=${v})}" th:text="#{${'crm.deal.work.' + v.name()}}"></a>
+        <a class="btn" th:href="@{/crm/deals(noNext=true)}" th:text="#{crm.deal.noNext}"></a>
+        <a class="btn" th:href="@{/crm/deals(resumeDue=true)}" th:text="#{crm.deal.resumeDue}"></a>
+    </nav>
+    <p class="empty-note" th:if="${tasks.isEmpty()}" th:text="#{crm.deal.tasks.empty}"></p>
+    <table class="table" th:unless="${tasks.isEmpty()}">
+        <thead><tr><th th:text="#{crm.deal.name}"></th><th th:text="#{crm.deal.tasks}"></th>
+            <th th:text="#{crm.deal.assignee}"></th><th th:text="#{crm.deal.dueOn}"></th></tr></thead>
+        <tbody><tr th:each="t : ${tasks}">
+            <td><a th:href="@{/crm/deals/{id}(id=${t.dealId})}" th:text="${t.dealName}"></a></td>
+            <td th:text="${t.title}"></td><td th:text="${t.assigneeName}"></td><td th:text="${#temporals.format(t.dueOn, 'dd.MM.yyyy')}"></td>
+        </tr></tbody>
+    </table>
+</main>
+</body>
+</html>
