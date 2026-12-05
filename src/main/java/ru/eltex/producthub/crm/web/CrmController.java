@@ -60,11 +60,13 @@ public class CrmController {
     }
 
     @GetMapping("/companies/{id}")
-    public String detail(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, Model model) {
+    public String detail(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
+                         @RequestParam(defaultValue = "false") boolean edit, Model model) {
         model.addAttribute("detail", companies.detail(user, id));
-        boolean leading = access.require(user).leading();
-        model.addAttribute("leading", leading);
-        model.addAttribute("managers", leading ? companies.managers(user) : List.of());
+        boolean canAssign = edit && access.require(user).leading();
+        model.addAttribute("editing", edit);
+        model.addAttribute("canAssign", canAssign);
+        model.addAttribute("managers", canAssign ? companies.managers(user) : List.of());
         return "crm/detail";
     }
 
@@ -81,7 +83,7 @@ public class CrmController {
         access.require(user);
         if (!result.hasErrors()) {
             try {
-                return redirect(companies.addCompany(user, data));
+                return "redirect:" + path(companies.addCompany(user, data), "");
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -104,7 +106,7 @@ public class CrmController {
         if (!result.hasErrors()) {
             try {
                 companies.editCompany(user, id, data);
-                return redirect(id);
+                return "redirect:" + editingPath(id);
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -125,7 +127,7 @@ public class CrmController {
         if (!result.hasErrors()) {
             try {
                 companies.addLegal(user, id, data);
-                return redirect(id);
+                return "redirect:" + editingPath(id);
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -146,7 +148,7 @@ public class CrmController {
             return siteForm(user, id, model);
         }
         companies.addSite(user, id, data);
-        return redirect(id);
+        return "redirect:" + editingPath(id);
     }
 
     private String siteForm(HubUserDetails user, long id, Model model) {
@@ -174,7 +176,7 @@ public class CrmController {
         if (!result.hasErrors()) {
             try {
                 companies.saveContact(user, id, contactId, data);
-                return redirect(id);
+                return "redirect:" + editingPath(id);
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -207,7 +209,7 @@ public class CrmController {
                 redirect.addFlashAttribute("assignmentError", error.code());
             }
         }
-        return redirect(id);
+        return "redirect:" + editingPath(id);
     }
 
     private static void ruleError(Model model, CrmRuleException error) {
@@ -220,7 +222,7 @@ public class CrmController {
         model.addAttribute("formKind", kind);
         model.addAttribute("titleKey", title);
         model.addAttribute("formAction", action);
-        model.addAttribute("backPath", company == null ? COMPANIES : path(company.id(), ""));
+        model.addAttribute("backPath", company == null ? COMPANIES : editingPath(company.id()));
         return "crm/form";
     }
 
@@ -228,7 +230,7 @@ public class CrmController {
         return COMPANIES + "/" + id + suffix;
     }
 
-    private static String redirect(long id) {
-        return "redirect:" + path(id, "");
+    private static String editingPath(long id) {
+        return path(id, "?edit=true");
     }
 }

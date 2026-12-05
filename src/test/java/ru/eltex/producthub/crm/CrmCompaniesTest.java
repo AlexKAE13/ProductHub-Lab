@@ -58,6 +58,10 @@ class CrmCompaniesTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Орион Проект"))));
         mvc.perform(get("/crm/companies/{id}", other)).andExpect(status().isNotFound());
+        mvc.perform(get("/crm/companies/{id}", company("Северный Контур (демо)")).param("edit", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/contacts/new")))
+                .andExpect(content().string(not(containsString("/assignments"))));
         mvc.perform(post("/crm/companies/{id}/sites", other).with(csrf())
                         .param("kind", "SITE").param("name", "Чужая площадка"))
                 .andExpect(status().isNotFound());
@@ -102,7 +106,7 @@ class CrmCompaniesTest {
         mvc.perform(post("/crm/companies/{id}/legal", id).with(csrf())
                         .param("name", "Демо Телеком ООО").param("country", "ru").param("identifierType", "инн")
                         .param("identifierNumber", "0000 0001 99"))
-                .andExpect(redirectedUrl("/crm/companies/" + id));
+                .andExpect(redirectedUrl("/crm/companies/" + id + "?edit=true"));
         mvc.perform(post("/crm/companies/{id}/legal", company("Северный Контур (демо)")).with(csrf())
                         .param("name", "Дубликат").param("country", "RU").param("identifierType", "ИНН")
                         .param("identifierNumber", "0000000199"))
@@ -111,7 +115,7 @@ class CrmCompaniesTest {
                 .andExpect(content().string(containsString("href=\"/crm/companies/" + id + "\"")));
         mvc.perform(get("/crm/companies/{id}/sites/new", id)).andExpect(status().isOk());
         mvc.perform(post("/crm/companies/{id}/sites", id).with(csrf()).param("kind", "BRANCH").param("name", "Филиал"))
-                .andExpect(redirectedUrl("/crm/companies/" + id));
+                .andExpect(redirectedUrl("/crm/companies/" + id + "?edit=true"));
         mvc.perform(get("/crm/companies/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Демо Телеком ООО")))
                 .andExpect(content().string(containsString("Филиал")))
@@ -136,7 +140,7 @@ class CrmCompaniesTest {
         mvc.perform(post("/crm/companies/{id}/assignments", id).with(csrf())
                         .param("scopeId", "0").param("direction", "Wi-Fi").param("userId", user("crm-demo-sales"))
                         .param("previousUserId", user("sales")))
-                .andExpect(redirectedUrl("/crm/companies/" + id));
+                .andExpect(redirectedUrl("/crm/companies/" + id + "?edit=true"));
         mvc.perform(get("/crm/companies/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Менеджер по продажам (sales)")))
                 .andExpect(content().string(containsString("Тест Менеджер CRM 2 (crm-demo-sales)")))
@@ -157,11 +161,35 @@ class CrmCompaniesTest {
         mvc.perform(post("/crm/companies/{id}/contacts/{contact}/edit", id, contact).with(csrf())
                         .param("version", "0").param("name", "Тестовый контакт").param("phone", "+70000000000")
                         .param("siteIds", Long.toString(site)))
-                .andExpect(redirectedUrl("/crm/companies/" + id));
+                .andExpect(redirectedUrl("/crm/companies/" + id + "?edit=true"));
         assertEquals(1, db.queryForObject("select count(*) from crm_contact_site where contact_id = ?", Integer.class, contact));
         assertEquals(1, db.queryForObject("select count(*) from crm_contact where company_id = ?", Integer.class, id));
         mvc.perform(get("/crm/companies/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("+70000000000")));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void companyActionsAppearOnlyInEditMode() throws Exception {
+        long id = company("Северный Контур (демо)");
+        String card = "/crm/companies/" + id;
+        mvc.perform(get(card)).andExpect(status().isOk())
+                .andExpect(content().string(containsString(card + "?edit=true")))
+                .andExpect(content().string(containsString("Тестовый контакт")))
+                .andExpect(content().string(not(containsString(card + "/edit"))))
+                .andExpect(content().string(not(containsString(card + "/legal/new"))))
+                .andExpect(content().string(not(containsString(card + "/sites/new"))))
+                .andExpect(content().string(not(containsString(card + "/contacts/"))))
+                .andExpect(content().string(not(containsString(card + "/assignments"))));
+        mvc.perform(get(card).param("edit", "true")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Готово")))
+                .andExpect(content().string(containsString(card + "/edit")))
+                .andExpect(content().string(containsString(card + "/legal/new")))
+                .andExpect(content().string(containsString(card + "/sites/new")))
+                .andExpect(content().string(containsString(card + "/contacts/new")))
+                .andExpect(content().string(containsString(card + "/assignments")));
+        mvc.perform(get(card + "/legal/new")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"" + card + "?edit=true\"")));
     }
 
     @Test
@@ -174,7 +202,8 @@ class CrmCompaniesTest {
             Look look = new Look(theme, defaults.mode(), defaults.palette(), defaults.background(),
                     defaults.wallpaper(), null, defaults.blur(), defaults.dim());
             settings.save(userId, UserSettingsView.DEFAULTS.withLook(look));
-            for (String page : new String[]{"/crm", "/crm/companies/" + companyId, "/crm/companies/new"}) {
+            for (String page : new String[]{"/crm", "/crm/companies/" + companyId, "/crm/companies/new",
+                    "/crm/companies/" + companyId + "?edit=true"}) {
                 mvc.perform(get(page)).andExpect(status().isOk())
                         .andExpect(content().string(theme == UiTheme.MODERN
                                 ? containsString("theme-modern") : not(containsString("theme-modern"))));

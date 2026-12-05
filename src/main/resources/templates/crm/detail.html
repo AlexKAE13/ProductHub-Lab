@@ -6,7 +6,11 @@
     <p><a th:href="@{/crm/companies}" th:text="#{crm.companies}"></a></p>
     <div class="page-head">
         <h1 th:text="${company.name}"></h1>
-        <a class="btn" th:href="@{/crm/companies/{id}/edit(id=${company.id})}" th:text="#{common.edit}"></a>
+        <a class="btn" th:unless="${editing}" th:href="@{/crm/companies/{id}(id=${company.id},edit=true)}" th:text="#{common.edit}"></a>
+        <div class="actions" th:if="${editing}">
+            <a class="btn" th:href="@{/crm/companies/{id}/edit(id=${company.id})}" th:text="#{crm.company.edit}"></a>
+            <a class="btn primary" th:href="@{/crm/companies/{id}(id=${company.id})}" th:text="#{crm.edit.done}"></a>
+        </div>
     </div>
     <dl class="specs-grid">
         <div><dt th:text="#{crm.category}"></dt><dd th:text="${company.category}"></dd></div>
@@ -18,7 +22,7 @@
     <section class="block">
         <div class="page-head">
             <h2 th:text="#{crm.legal}"></h2>
-            <a class="btn" th:href="@{/crm/companies/{id}/legal/new(id=${company.id})}" th:text="#{crm.legal.new}"></a>
+            <a class="btn" th:if="${editing}" th:href="@{/crm/companies/{id}/legal/new(id=${company.id})}" th:text="#{crm.legal.new}"></a>
         </div>
         <p class="empty-note" th:if="${detail.legalEntities.isEmpty()}" th:text="#{crm.legal.empty}"></p>
         <table class="table" th:unless="${detail.legalEntities.isEmpty()}">
@@ -34,7 +38,7 @@
     <section class="block">
         <div class="page-head">
             <h2 th:text="#{crm.sites}"></h2>
-            <a class="btn" th:href="@{/crm/companies/{id}/sites/new(id=${company.id})}" th:text="#{crm.site.new}"></a>
+            <a class="btn" th:if="${editing}" th:href="@{/crm/companies/{id}/sites/new(id=${company.id})}" th:text="#{crm.site.new}"></a>
         </div>
         <p class="empty-note" th:if="${detail.sites.isEmpty()}" th:text="#{crm.sites.empty}"></p>
         <table class="table" th:unless="${detail.sites.isEmpty()}">
@@ -50,15 +54,18 @@
     <section class="block">
         <div class="page-head">
             <h2 th:text="#{crm.contacts}"></h2>
-            <a class="btn" th:href="@{/crm/companies/{id}/contacts/new(id=${company.id})}" th:text="#{crm.contact.new}"></a>
+            <a class="btn" th:if="${editing}" th:href="@{/crm/companies/{id}/contacts/new(id=${company.id})}" th:text="#{crm.contact.new}"></a>
         </div>
         <p class="empty-note" th:if="${detail.contacts.isEmpty()}" th:text="#{crm.contacts.empty}"></p>
         <table class="table" th:unless="${detail.contacts.isEmpty()}">
             <thead><tr><th th:text="#{crm.name}"></th><th th:text="#{crm.position}"></th><th th:text="#{crm.email}"></th>
                 <th th:text="#{crm.phone}"></th><th th:text="#{crm.sites}"></th></tr></thead>
             <tbody><tr th:each="contact : ${detail.contacts}">
-                <td><a th:href="@{/crm/companies/{id}/contacts/{contactId}/edit(id=${company.id},contactId=${contact.id})}"
-                       th:text="${contact.name}"></a></td>
+                <td>
+                    <span th:unless="${editing}" th:text="${contact.name}"></span>
+                    <a th:if="${editing}" th:href="@{/crm/companies/{id}/contacts/{contactId}/edit(id=${company.id},contactId=${contact.id})}"
+                       th:text="${contact.name}"></a>
+                </td>
                 <td th:text="${contact.position}"></td><td th:text="${contact.email}"></td><td th:text="${contact.phone}"></td>
                 <td><span th:each="site, it : ${contact.sites}" th:text="${site.name} + (${it.last} ? '' : ', ')"></span></td>
             </tr></tbody>
@@ -71,12 +78,12 @@
         <p class="empty-note" th:if="${detail.assignments.isEmpty()}" th:text="#{crm.assignments.empty}"></p>
         <table class="table" th:unless="${detail.assignments.isEmpty()}">
             <thead><tr><th th:text="#{crm.direction}"></th><th th:text="#{crm.assignment.scope}"></th>
-                <th th:text="#{crm.owner}"></th><th th:if="${leading}" th:text="#{crm.assignment.transfer}"></th></tr></thead>
+                <th th:text="#{crm.owner}"></th><th th:if="${canAssign}" th:text="#{crm.assignment.transfer}"></th></tr></thead>
             <tbody><tr th:each="assignment : ${detail.assignments}">
                 <td th:text="${assignment.direction}"></td>
                 <td th:text="${assignment.siteName} ?: #{crm.company.scope}"></td>
                 <td th:text="${assignment.fullName}"></td>
-                <td th:if="${leading}">
+                <td th:if="${canAssign}">
                     <form class="filters" method="post" th:action="@{/crm/companies/{id}/assignments(id=${company.id})}">
                         <input type="hidden" name="scopeId" th:value="${assignment.scopeId}">
                         <input type="hidden" name="direction" th:value="${assignment.direction}">
@@ -90,7 +97,7 @@
                 </td>
             </tr></tbody>
         </table>
-        <form class="filters" th:if="${leading and !managers.isEmpty()}" method="post"
+        <form class="filters" th:if="${canAssign and !managers.isEmpty()}" method="post"
               th:action="@{/crm/companies/{id}/assignments(id=${company.id})}">
             <label><span th:text="#{crm.direction}"></span><input name="direction" maxlength="80" required></label>
             <label><span th:text="#{crm.assignment.scope}"></span>
