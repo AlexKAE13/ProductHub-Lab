@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{crm.companies}"></title></head>
+<body>
+<main class="content wide">
+    <div class="page-head">
+        <h1 th:text="#{crm.companies}"></h1>
+        <a class="btn primary" th:href="@{/crm/companies/new}" th:text="#{crm.company.new}"></a>
+    </div>
+    <p class="muted" th:text="${viewer} + ' · ' + (${leading} ? #{crm.scope.team} : #{crm.scope.mine})"></p>
+    <form class="filters" th:action="@{/crm/companies}" method="get" th:object="${filter}">
+        <label class="grow">
+            <span th:text="#{crm.search}"></span>
+            <input type="search" th:field="*{q}" maxlength="200" th:placeholder="#{crm.search.placeholder}">
+        </label>
+        <label><span th:text="#{crm.region}"></span><input th:field="*{region}" maxlength="100"></label>
+        <label><span th:text="#{crm.industry}"></span><input th:field="*{industry}" maxlength="100"></label>
+        <label><span th:text="#{crm.category}"></span><input th:field="*{category}" maxlength="100"></label>
+        <label><span th:text="#{crm.channel}"></span><input th:field="*{channel}" maxlength="100"></label>
+        <label th:if="${leading}">
+            <span th:text="#{crm.owner}"></span>
+            <select th:field="*{owner}">
+                <option value="" th:text="#{crm.anyOwner}"></option>
+                <option th:each="m : ${managers}" th:value="${m.id}" th:text="${m.fullName}"></option>
+            </select>
+        </label>
+        <button class="btn" type="submit" th:text="#{common.show}"></button>
+        <a class="btn" th:href="@{/crm/companies}" th:text="#{crm.reset}"></a>
+        <p th:if="${#fields.hasAnyErrors()}" class="error" role="alert" th:text="#{crm.error.fields}"></p>
+    </form>
+    <div th:if="${page != null}">
+        <p class="result-count" th:text="#{crm.found(${page.totalElements})}"></p>
+        <p class="empty-note" th:if="${page.empty}" th:text="#{crm.empty}"></p>
+        <div class="table-wrap" th:unless="${page.empty}">
+            <table class="table">
+                <thead><tr>
+                    <th th:text="#{crm.name}"></th><th th:text="#{crm.region}"></th><th th:text="#{crm.industry}"></th>
+                    <th th:text="#{crm.category}"></th><th th:text="#{crm.channel}"></th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="company : ${page.content}">
+                    <td><a th:href="@{/crm/companies/{id}(id=${company.id})}" th:text="${company.name}"></a></td>
+                    <td th:text="${company.region}"></td><td th:text="${company.industry}"></td>
+                    <td th:text="${company.category}"></td><td th:text="${company.channel}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <nav class="pager" th:if="${page.hasPrevious() or page.hasNext()}" th:aria-label="#{crm.pages}">
+            <a class="btn" th:if="${page.hasPrevious()}"
+               th:href="@{/crm/companies(q=${filter.q},region=${filter.region},industry=${filter.industry},category=${filter.category},channel=${filter.channel},owner=${filter.owner},page=${page.number - 1})}"
+               th:text="#{crm.previous}"></a>
+            <a class="btn" th:if="${page.hasNext()}"
+               th:href="@{/crm/companies(q=${filter.q},region=${filter.region},industry=${filter.industry},category=${filter.category},channel=${filter.channel},owner=${filter.owner},page=${page.number + 1})}"
+               th:text="#{crm.next}"></a>
+        </nav>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${detail.company.name}"></title></head>
+<body>
+<main class="content wide" th:with="company=${detail.company}">
+    <p><a th:href="@{/crm/companies}" th:text="#{crm.companies}"></a></p>
+    <div class="page-head">
+        <h1 th:text="${company.name}"></h1>
+        <a class="btn" th:href="@{/crm/companies/{id}/edit(id=${company.id})}" th:text="#{common.edit}"></a>
+    </div>
+    <dl class="specs-grid">
+        <div><dt th:text="#{crm.category}"></dt><dd th:text="${company.category}"></dd></div>
+        <div><dt th:text="#{crm.region}"></dt><dd th:text="${company.region}"></dd></div>
+        <div><dt th:text="#{crm.industry}"></dt><dd th:text="${company.industry}"></dd></div>
+        <div><dt th:text="#{crm.channel}"></dt><dd th:text="${company.channel}"></dd></div>
+    </dl>
+
+    <section class="block">
+        <div class="page-head">
+            <h2 th:text="#{crm.legal}"></h2>
+            <a class="btn" th:href="@{/crm/companies/{id}/legal/new(id=${company.id})}" th:text="#{crm.legal.new}"></a>
+        </div>
+        <p class="empty-note" th:if="${detail.legalEntities.isEmpty()}" th:text="#{crm.legal.empty}"></p>
+        <table class="table" th:unless="${detail.legalEntities.isEmpty()}">
+            <thead><tr><th th:text="#{crm.name}"></th><th th:text="#{crm.country}"></th>
+                <th th:text="#{crm.identifierNumber}"></th><th th:text="#{crm.address}"></th></tr></thead>
+            <tbody><tr th:each="entry : ${detail.legalEntities}">
+                <td th:text="${entry.name}"></td><td th:text="${entry.country}"></td>
+                <td th:text="${entry.identifierType + ' ' + entry.identifierNumber}"></td><td th:text="${entry.address}"></td>
+            </tr></tbody>
+        </table>
+    </section>
+
+    <section class="block">
+        <div class="page-head">
+            <h2 th:text="#{crm.sites}"></h2>
+            <a class="btn" th:href="@{/crm/companies/{id}/sites/new(id=${company.id})}" th:text="#{crm.site.new}"></a>
+        </div>
+        <p class="empty-note" th:if="${detail.sites.isEmpty()}" th:text="#{crm.sites.empty}"></p>
+        <table class="table" th:unless="${detail.sites.isEmpty()}">
+            <thead><tr><th th:text="#{crm.name}"></th><th th:text="#{crm.site.kind}"></th>
+                <th th:text="#{crm.city}"></th><th th:text="#{crm.address}"></th></tr></thead>
+            <tbody><tr th:each="site : ${detail.sites}">
+                <td th:text="${site.name}"></td><td th:text="#{${'crm.site.kind.' + site.kind.name()}}"></td>
+                <td th:text="${site.city}"></td><td th:text="${site.address}"></td>
+            </tr></tbody>
+        </table>
+    </section>
+
+    <section class="block">
+        <div class="page-head">
+            <h2 th:text="#{crm.contacts}"></h2>
+            <a class="btn" th:href="@{/crm/companies/{id}/contacts/new(id=${company.id})}" th:text="#{crm.contact.new}"></a>
+        </div>
+        <p class="empty-note" th:if="${detail.contacts.isEmpty()}" th:text="#{crm.contacts.empty}"></p>
+        <table class="table" th:unless="${detail.contacts.isEmpty()}">
+            <thead><tr><th th:text="#{crm.name}"></th><th th:text="#{crm.position}"></th><th th:text="#{crm.email}"></th>
+                <th th:text="#{crm.phone}"></th><th th:text="#{crm.sites}"></th></tr></thead>
+            <tbody><tr th:each="contact : ${detail.contacts}">
+                <td><a th:href="@{/crm/companies/{id}/contacts/{contactId}/edit(id=${company.id},contactId=${contact.id})}"
+                       th:text="${contact.name}"></a></td>
+                <td th:text="${contact.position}"></td><td th:text="${contact.email}"></td><td th:text="${contact.phone}"></td>
+                <td><span th:each="site, it : ${contact.sites}" th:text="${site.name} + (${it.last} ? '' : ', ')"></span></td>
+            </tr></tbody>
+        </table>
+    </section>
+
+    <section class="block" id="assignments">
+        <h2 th:text="#{crm.assignments}"></h2>
+        <p th:if="${assignmentError != null}" class="error" role="alert" th:text="#{${assignmentError}}"></p>
+        <p class="empty-note" th:if="${detail.assignments.isEmpty()}" th:text="#{crm.assignments.empty}"></p>
+        <table class="table" th:unless="${detail.assignments.isEmpty()}">
+            <thead><tr><th th:text="#{crm.direction}"></th><th th:text="#{crm.assignment.scope}"></th>
+                <th th:text="#{crm.owner}"></th><th th:if="${leading}" th:text="#{crm.assignment.transfer}"></th></tr></thead>
+            <tbody><tr th:each="assignment : ${detail.assignments}">
+                <td th:text="${assignment.direction}"></td>
+                <td th:text="${assignment.siteName} ?: #{crm.company.scope}"></td>
+                <td th:text="${assignment.fullName}"></td>
+                <td th:if="${leading}">
+                    <form class="filters" method="post" th:action="@{/crm/companies/{id}/assignments(id=${company.id})}">
+                        <input type="hidden" name="scopeId" th:value="${assignment.scopeId}">
+                        <input type="hidden" name="direction" th:value="${assignment.direction}">
+                        <input type="hidden" name="previousUserId" th:value="${assignment.userId}">
+                        <select name="userId" required th:aria-label="#{crm.owner}">
+                            <option value="" th:text="#{crm.assignment.choose}"></option>
+                            <option th:each="m : ${managers}" th:unless="${m.id == assignment.userId}" th:value="${m.id}" th:text="${m.fullName}"></option>
+                        </select>
+                        <button class="btn" type="submit" th:text="#{crm.assignment.transfer}"></button>
+                    </form>
+                </td>
+            </tr></tbody>
+        </table>
+        <form class="filters" th:if="${leading and !managers.isEmpty()}" method="post"
+              th:action="@{/crm/companies/{id}/assignments(id=${company.id})}">
+            <label><span th:text="#{crm.direction}"></span><input name="direction" maxlength="80" required></label>
+            <label><span th:text="#{crm.assignment.scope}"></span>
+                <select name="scopeId">
+                    <option value="0" th:text="#{crm.company.scope}"></option>
+                    <option th:each="site : ${detail.sites}" th:value="${site.id}" th:text="${site.name}"></option>
+                </select>
+            </label>
+            <label><span th:text="#{crm.owner}"></span>
+                <select name="userId" required>
+                    <option value="" th:text="#{crm.assignment.choose}"></option>
+                    <option th:each="m : ${managers}" th:value="${m.id}" th:text="${m.fullName}"></option>
+                </select>
+            </label>
+            <button class="btn primary" type="submit" th:text="#{crm.assignment.add}"></button>
+        </form>
+    </section>
+
+    <section class="block">
+        <h2 th:text="#{crm.history}"></h2>
+        <p class="empty-note" th:if="${detail.history.isEmpty()}" th:text="#{crm.history.empty}"></p>
+        <table class="table" th:unless="${detail.history.isEmpty()}">
+            <thead><tr><th th:text="#{crm.history.when}"></th><th th:text="#{crm.history.who}"></th>
+                <th th:text="#{crm.history.field}"></th><th th:text="#{crm.history.before}"></th><th th:text="#{crm.history.after}"></th></tr></thead>
+            <tbody><tr th:each="event : ${detail.history}">
+                <td th:text="${#temporals.format(event.at, 'dd.MM.yyyy HH:mm')}"></td><td th:text="${event.userLogin}"></td>
+                <td><span th:text="#{${'crm.history.field.' + event.field}}"></span>
+                    <small class="muted" th:if="${event.note != null}" th:text="${event.note}"></small></td>
+                <td th:text="${event.oldValue}"></td><td th:text="${event.newValue}"></td>
+            </tr></tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

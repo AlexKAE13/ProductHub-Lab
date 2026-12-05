@@ -28,4 +28,5 @@ exec "${lab_env[@]}" "$LAB_JAVA_HOME/bin/java" "-Djava.io.tmpdir=$PWD/data/tmp" 
     --producthub.search.dir=./data/index \
     --producthub.files.dir=./data/files \
     --producthub.ldap.enabled=false \
+    --producthub.crm.demo=true \
     --producthub.import.on-first-start=false
