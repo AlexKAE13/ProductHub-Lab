@@ -3,10 +3,16 @@
 <head><title th:text="#{crm.deals}"></title></head>
 <body>
 <main class="content wide">
-    <nav th:replace="~{crm/navigation :: links}"></nav>
-    <div class="page-head">
-        <h1 th:text="#{crm.deals}"></h1>
-        <div class="actions">
+    <div class="page-head"><h1 th:text="#{crm.deals}"></h1></div>
+    <div class="crm-list-toolbar" th:object="${filter}">
+        <nav th:replace="~{crm/navigation :: links}"></nav>
+        <div class="crm-list-search" th:unless="${pipelines.isEmpty()}">
+            <input type="search" form="deal-filters" th:field="*{q}" maxlength="200"
+                   th:placeholder="#{crm.deal.search}" th:aria-label="#{crm.deal.search}">
+            <button class="btn" type="submit" form="deal-filters" name="board"
+                    th:value="${board}" th:text="#{common.show}"></button>
+        </div>
+        <div class="actions crm-list-action">
             <a class="btn" th:if="${leading}" th:href="@{/crm/pipelines}" th:text="#{crm.pipelines}"></a>
             <a class="btn primary" th:unless="${pipelines.isEmpty()}"
                th:href="@{/crm/deals/new(company=${filter.company},pipeline=${selectedPipeline})}" th:text="#{crm.deal.new}"></a>
@@ -14,7 +20,6 @@
     </div>
     <p th:if="${pipelines.isEmpty()}" class="empty-note" th:text="#{crm.pipeline.empty}"></p>
     <form id="deal-filters" class="filters" method="get" th:action="@{/crm/deals}" th:object="${filter}" th:unless="${pipelines.isEmpty()}">
-        <label class="grow"><span th:text="#{crm.search}"></span><input type="search" th:field="*{q}" maxlength="200" th:placeholder="#{crm.deal.search}"></label>
         <label><span th:text="#{crm.pipeline}"></span><select name="pipeline">
             <option value="" th:text="#{crm.any}"></option>
             <option th:each="p : ${pipelines}" th:value="${p.id}" th:text="${p.name}" th:selected="${p.id == (board ? selectedPipeline : filter.pipeline)}"></option>

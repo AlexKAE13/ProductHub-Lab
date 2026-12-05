@@ -4,9 +4,9 @@
 <body>
 <main class="content wide">
     <div class="page-head"><h1 th:text="#{crm.companies}"></h1></div>
-    <div class="crm-company-toolbar" th:with="active=${filter.activeCount()}">
+    <div class="crm-list-toolbar" th:with="active=${filter.activeCount()}">
         <nav th:replace="~{crm/navigation :: links}"></nav>
-        <form class="crm-company-search" th:action="@{/crm/companies}" method="get"
+        <form class="crm-list-search" th:action="@{/crm/companies}" method="get"
               th:attr="hx-get=@{/crm/companies}"
               hx-trigger="input changed delay:300ms from:#crm-company-query, submit"
               hx-target="#crm-company-results" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace">
@@ -26,7 +26,7 @@
             </button>
             <noscript><button class="btn" type="submit" th:text="#{crm.search}"></button></noscript>
         </form>
-        <div class="crm-company-action">
+        <div class="crm-list-action crm-company-action">
             <a class="btn primary" id="crm-company-add" th:if="${active == 0}"
                th:href="@{/crm/companies/new(from=${listAddress})}" th:text="#{crm.company.new}"></a>
             <form th:if="${active > 0}" id="crm-company-reset" th:action="@{/crm/companies#crm-company-filters-toggle}" method="get">

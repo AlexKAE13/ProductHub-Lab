@@ -240,7 +240,7 @@ class CrmCompaniesTest {
         mvc.perform(get("/crm/companies").param("q", "0000 0000 01").header("HX-Request", "true"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Северный Контур (демо)")))
-                .andExpect(content().string(not(containsString("crm-company-toolbar"))));
+                .andExpect(content().string(not(containsString("crm-list-toolbar"))));
         mvc.perform(get("/crm/companies").param("q", "абракадабра").header("HX-Request", "true"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Найдено компаний: 0")));

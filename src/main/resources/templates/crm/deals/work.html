@@ -3,14 +3,17 @@
 <head><title th:text="#{crm.deal.work}"></title></head>
 <body>
 <main class="content wide">
-    <nav th:replace="~{crm/navigation :: links}"></nav>
-    <h1 th:text="#{crm.deal.work}"></h1>
-    <nav class="actions">
-        <a th:each="v : ${modes}" class="btn" th:classappend="${v == mode} ? 'primary'"
-           th:href="@{/crm/deals/work(view=${v})}" th:text="#{${'crm.deal.work.' + v.name()}}"></a>
-        <a class="btn" th:href="@{/crm/deals(noNext=true)}" th:text="#{crm.deal.noNext}"></a>
-        <a class="btn" th:href="@{/crm/deals(resumeDue=true)}" th:text="#{crm.deal.resumeDue}"></a>
-    </nav>
+    <div class="page-head"><h1 th:text="#{crm.deal.work}"></h1></div>
+    <div class="crm-list-toolbar">
+        <nav th:replace="~{crm/navigation :: links}"></nav>
+        <nav class="actions crm-work-views" th:aria-label="#{crm.deal.work}">
+            <a th:each="v : ${modes}" class="btn" th:classappend="${v == mode} ? 'primary'"
+               th:aria-current="${v == mode} ? 'page' : null"
+               th:href="@{/crm/deals/work(view=${v})}" th:text="#{${'crm.deal.work.' + v.name()}}"></a>
+            <a class="btn" th:href="@{/crm/deals(noNext=true)}" th:text="#{crm.deal.noNext}"></a>
+            <a class="btn" th:href="@{/crm/deals(resumeDue=true)}" th:text="#{crm.deal.resumeDue}"></a>
+        </nav>
+    </div>
     <p class="empty-note" th:if="${tasks.isEmpty()}" th:text="#{crm.deal.tasks.empty}"></p>
     <table class="table" th:unless="${tasks.isEmpty()}">
         <thead><tr><th th:text="#{crm.deal.name}"></th><th th:text="#{crm.deal.tasks}"></th>

@@ -2,6 +2,7 @@ package ru.eltex.producthub.crm;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -270,6 +271,20 @@ class CrmDealsTest {
             }
         }
         settings.save(user, UserSettingsView.DEFAULTS);
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void registryAndWorkQueuePutControlsBelowTheHeading() throws Exception {
+        mvc.perform(get("/crm/deals").param("q", "DEMO-1042").param("board", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(stringContainsInOrder("<h1>Сделки</h1>", "class=\"crm-list-toolbar\"",
+                        "aria-label=\"CRM\"", "class=\"crm-list-search\"", "form=\"deal-filters\"", "value=\"DEMO-1042\"",
+                        "form=\"deal-filters\" name=\"board\"", "value=\"true\"", "id=\"crm-board\"")));
+        mvc.perform(get("/crm/deals/work").param("view", "OVERDUE"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(stringContainsInOrder("<h1>Рабочий список</h1>", "class=\"crm-list-toolbar\"",
+                        "aria-label=\"CRM\"", "class=\"actions crm-work-views\"")));
     }
 
     private void rule(long pipeline, long from, long to, String field, String task) throws Exception {
