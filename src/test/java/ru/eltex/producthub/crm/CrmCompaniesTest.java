@@ -53,7 +53,7 @@ class CrmCompaniesTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Server-Timing", containsString("app;dur=")))
                 .andExpect(content().string(containsString("Северный Контур (демо)")))
-                .andExpect(content().string(containsString("Мои компании")));
+                .andExpect(content().string(not(containsString("Мои компании"))));
         mvc.perform(get("/crm").param("q", "0000000002"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Орион Проект"))));
@@ -134,7 +134,7 @@ class CrmCompaniesTest {
         mvc.perform(get("/crm").param("owner", user("crm-demo-sales")).param("region", "сибирь")
                         .param("industry", "Промышленность").param("category", "Заказчик").param("channel", "Прямой"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Компании команды")))
+                .andExpect(content().string(not(containsString("Компании команды"))))
                 .andExpect(content().string(containsString("Северный Контур")))
                 .andExpect(content().string(not(containsString("Орион Проект"))));
         mvc.perform(post("/crm/companies/{id}/assignments", id).with(csrf())

@@ -8,7 +8,6 @@
         <h1 th:text="#{crm.companies}"></h1>
         <a class="btn primary" th:href="@{/crm/companies/new}" th:text="#{crm.company.new}"></a>
     </div>
-    <p class="muted" th:text="${viewer} + ' · ' + (${leading} ? #{crm.scope.team} : #{crm.scope.mine})"></p>
     <form class="filters" th:action="@{/crm/companies}" method="get" th:object="${filter}">
         <label class="grow">
             <span th:text="#{crm.search}"></span>

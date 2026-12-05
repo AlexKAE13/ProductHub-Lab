@@ -51,7 +51,6 @@ public class CrmController {
     public String list(@AuthenticationPrincipal HubUserDetails user, @Valid @ModelAttribute("filter") Filter filter,
                        BindingResult result, @RequestParam(defaultValue = "0") int page, Model model) {
         model.addAttribute("leading", access.require(user).leading());
-        model.addAttribute("viewer", user.getFullName());
         model.addAttribute("managers", companies.managers(user));
         if (!result.hasErrors()) {
             model.addAttribute("page", companies.list(user, filter, Math.max(page, 0)));
