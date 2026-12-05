@@ -449,6 +449,7 @@ html.ui-dragging, html.ui-dragging * { -webkit-user-select: none !important; use
 .seg-opt span { position: relative; z-index: 1; height: 28px; padding: 0 14px; display: grid; place-items: center; border-radius: 9px; font-size: 13px; color: var(--text-2); font-weight: 500;
     background: transparent; box-shadow: none; transition: color 0.16s ease, opacity 0.16s; }
 .seg-opt input:checked + span, .seg-opt.hot span { background: transparent; box-shadow: none; color: var(--text); font-weight: 600; }
+.seg-row:not(:has(> .thumb)) .seg-opt input:checked + span { background: var(--seg-on); }
 .seg-row.dragging .seg-opt.on:not(.hot) span { color: var(--text-2); font-weight: 500; }
 .seg-row .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 9px; z-index: 0; pointer-events: none; background: var(--seg-on); will-change: transform, width;
     box-shadow: 0 1px 3px rgba(16, 24, 40, 0.22), 0 0 0 0.5px rgba(16, 24, 40, 0.06);
@@ -948,7 +949,4 @@ html[data-theme="dark"] .prio-flag.prio-LOW { color: #5b97ee; } html[data-theme=
     background: var(--crm-surface);
 }
 .crm-content :is(input, select, textarea) { box-shadow: none; }
-.crm-content .crm-view-switch { padding: 2px; background: var(--hover-gray); }
-.crm-content .crm-view-switch button { box-shadow: none; }
-.crm-content .crm-view-switch :is([aria-current="page"], [aria-pressed="true"]) { background: var(--crm-surface); }
 .crm-content .crm-table-scroll .table { background: var(--crm-surface); box-shadow: none; }

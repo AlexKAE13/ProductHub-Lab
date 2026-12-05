@@ -15,10 +15,16 @@
     </div>
     <div class="crm-shell-nav"><nav th:replace="~{crm/navigation :: links}"></nav></div>
     <div class="crm-work-tools">
-        <nav class="crm-view-switch" th:aria-label="#{crm.deal.work}">
-            <a th:each="v : ${modes}" th:aria-current="${v == mode} ? 'page' : null"
-               th:href="@{/crm/deals/work(view=${v},mine=${mine ? true : null})}" th:text="#{${'crm.deal.work.' + v.name()}}"></a>
-        </nav>
+        <form class="crm-work-view" method="get" th:action="@{/crm/deals/work}">
+            <input type="hidden" name="mine" value="true" th:if="${mine}">
+            <div class="seg-row" role="radiogroup" th:aria-label="#{crm.deal.work}" data-seg-submit>
+                <label class="seg-opt" th:each="v : ${modes}">
+                    <input type="radio" name="view" th:value="${v.name()}" th:checked="${v == mode}">
+                    <span th:text="#{${'crm.deal.work.' + v.name()}}"></span>
+                </label>
+            </div>
+            <noscript><button class="btn" type="submit" th:text="#{common.show}"></button></noscript>
+        </form>
         <aside class="actions crm-work-links" th:aria-label="#{crm.deal.attention}">
             <span class="muted small" th:text="#{crm.deal.attention}"></span>
             <a class="crm-secondary-link" th:href="@{/crm/deals(noNext=true,mine=${mine ? true : null})}" th:text="#{crm.deal.noNext}"></a>

@@ -26,7 +26,7 @@
             <div class="crm-list-search" role="search">
                 <input type="search" th:field="*{q}" maxlength="200"
                        th:placeholder="#{crm.deal.search}" th:aria-label="#{crm.deal.search}">
-                <button class="btn" type="submit" name="board" th:value="${board}" th:text="#{common.show}"></button>
+                <button class="btn" type="submit" th:text="#{common.show}"></button>
             </div>
             <details class="crm-filter-popover" th:open="${filterError}">
                 <summary class="btn">
@@ -67,15 +67,21 @@
                         <label class="check"><input type="checkbox" name="resumeDue" value="true" th:checked="${filter.resumeDue == true}"><span th:text="#{crm.deal.resumeDue}"></span></label>
                     </div>
                     <div class="actions">
-                        <button class="btn" type="submit" name="board" th:value="${board}" th:text="#{common.show}"></button>
+                        <button class="btn" type="submit" th:text="#{common.show}"></button>
                         <a class="crm-secondary-link" th:href="@{/crm/deals(board=${board},q=${filter.q},sort=${filter.sort},mine=${mine ? true : null})}" th:text="#{crm.filters.reset}"></a>
                     </div>
                     <p th:if="${filterError}" class="error" role="alert" th:text="#{crm.error.fields}"></p>
                 </div>
             </details>
-            <div class="crm-view-switch" role="group" th:aria-label="#{crm.deal.view}">
-                <button type="submit" name="board" value="false" th:aria-pressed="${!board}" th:text="#{crm.deal.table}"></button>
-                <button type="submit" name="board" value="true" th:aria-pressed="${board}" th:text="#{crm.deal.board}"></button>
+            <div class="seg-row" role="radiogroup" th:aria-label="#{crm.deal.view}" data-seg-submit>
+                <label class="seg-opt">
+                    <input type="radio" name="board" value="false" th:checked="${!board}">
+                    <span th:text="#{crm.deal.table}"></span>
+                </label>
+                <label class="seg-opt">
+                    <input type="radio" name="board" value="true" th:checked="${board}">
+                    <span th:text="#{crm.deal.board}"></span>
+                </label>
             </div>
         </div>
         <ul class="crm-filter-chips" th:unless="${chips.isEmpty()}" th:aria-label="#{crm.deal.applied}">
@@ -96,7 +102,7 @@
                 <select th:field="*{sort}" th:aria-label="#{crm.deal.sort}">
                     <option th:each="s : ${sorts}" th:value="${s}" th:text="#{${'crm.deal.sort.' + s.name()}}"></option>
                 </select>
-                <button class="btn" name="board" th:value="${board}" th:text="#{crm.deal.applySort}"></button>
+                <button class="btn" type="submit" th:text="#{crm.deal.applySort}"></button>
             </div>
         </div>
     </form>

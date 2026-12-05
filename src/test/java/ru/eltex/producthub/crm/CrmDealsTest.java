@@ -280,11 +280,13 @@ class CrmDealsTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(stringContainsInOrder("<h1>Сделки</h1>", "class=\"crm-section-nav\"",
                         "aria-label=\"CRM\"", "class=\"crm-list-search\"", "value=\"DEMO-1042\"",
-                        "aria-pressed=\"true\">Канбан", "class=\"crm-filter-chips\"", "Wi-Fi", "id=\"crm-board\"")));
+                        "class=\"seg-row\" role=\"radiogroup\"", "data-seg-submit", "name=\"board\" value=\"true\" checked=\"checked\"",
+                        ">Канбан</span>", "class=\"crm-filter-chips\"", "Wi-Fi", "id=\"crm-board\"")));
         mvc.perform(get("/crm/deals/work").param("view", "OVERDUE"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(stringContainsInOrder("<h1>Рабочий список</h1>", "class=\"crm-section-nav\"",
-                        "class=\"crm-work-tools\"", "aria-current=\"page\"", ">Просрочено</a>", "Сделки, требующие внимания")));
+                        "class=\"crm-work-tools\"", "class=\"seg-row\" role=\"radiogroup\"", "data-seg-submit",
+                        "name=\"view\" value=\"OVERDUE\" checked=\"checked\"", ">Просрочено</span>", "Сделки, требующие внимания")));
     }
 
     @Test

@@ -25,6 +25,14 @@ document.addEventListener('click', function (e) {
     }
 }, true);
 
+// Сегмент с data-seg-submit применяет выбор через обычную форму.
+document.addEventListener('change', function (event) {
+    var radio = event.target;
+    if (radio.matches('.seg-row[data-seg-submit] input[type="radio"]:checked') && radio.form) {
+        radio.form.requestSubmit();
+    }
+});
+
 // В каталоге открываем карточку по клику по свободному месту строки.
 document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.target.closest('a, button, input, select, textarea, label')) { return; }
