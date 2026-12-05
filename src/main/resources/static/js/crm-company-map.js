@@ -9,6 +9,12 @@ export function setupSchemeStorage(root, messages, readGraph, restoreGraph, edit
     const viewport = get('viewport');
     const list = get('list');
     const listButton = get('view');
+    const details = get('view-dialog');
+    let detailTrigger;
+    get('view-close').addEventListener('click', () => {
+        details.hidden = true;
+        if (detailTrigger?.isConnected) detailTrigger.focus();
+    });
     let documentData;
     let context = 'company';
     let changes = 0;
@@ -85,6 +91,7 @@ export function setupSchemeStorage(root, messages, readGraph, restoreGraph, edit
         try {
             const loaded = await request(nextContext);
             documentData = loaded;
+            details.hidden = true;
             context = nextContext;
             savedChanges = changes;
             const empty = { blocks: [], links: [] };
@@ -150,16 +157,20 @@ export function setupSchemeStorage(root, messages, readGraph, restoreGraph, edit
     function dealsFor(source) {
         if (!source || mode !== 'organization' || !documentData) return [];
         const [type, id] = source.split(':');
-        if (type === 'company') return documentData.deals;
+        if (type === 'company') return documentData.deals.filter(deal => deal.siteId == null);
         return type === 'site' ? documentData.deals.filter(deal => String(deal.siteId) === id) : [];
     }
 
     function displayDetail(block) {
         const deals = dealsFor(block.source);
+        if (mode === 'people') {
+            return [block.role || block.detail, messages['mapInfluence' + block.influence]].filter(Boolean).join(' · ');
+        }
         return [block.detail, deals.length ? messages.mapTotal + ': ' + deals.length : ''].filter(Boolean).join(' · ');
     }
 
     function showDetails(title, detail, source) {
+        detailTrigger = document.activeElement;
         get('view-title').textContent = title;
         get('view-detail').textContent = detail;
         const deals = dealsFor(source);
@@ -169,10 +180,20 @@ export function setupSchemeStorage(root, messages, readGraph, restoreGraph, edit
             const a = document.createElement('a');
             a.href = root.dataset.dealUrl + '/' + deal.id;
             a.textContent = deal.name;
-            li.append(a);
+            const meta = document.createElement('p');
+            meta.className = 'muted small';
+            meta.textContent = [deal.stage, deal.owner].filter(Boolean).join(' · ');
+            const next = document.createElement('p');
+            next.className = 'small';
+            const due = typeof deal.due === 'string' ? deal.due.split('-').reverse().join('.') : '';
+            next.textContent = messages.mapNext + ': ' + [deal.next || messages.mapNoNext, due].filter(Boolean).join(' · ');
+            li.append(a, meta, next);
             return li;
         }));
         dealList.hidden = !deals.length;
+        const heading = get('view-deals-title');
+        heading.textContent = source?.startsWith('company:') ? messages.mapUnassigned : messages.mapDeals;
+        heading.hidden = !source?.startsWith('company:') && !deals.length;
         const related = get('site-deals');
         related.hidden = !source?.startsWith('site:');
         if (!related.hidden) {
@@ -180,7 +201,8 @@ export function setupSchemeStorage(root, messages, readGraph, restoreGraph, edit
             address.searchParams.set('site', source.split(':')[1]);
             related.href = address.href;
         }
-        get('view-dialog').showModal();
+        details.hidden = false;
+        get('view-title').focus();
     }
 
     sourceField?.addEventListener('change', () => {
@@ -224,7 +246,8 @@ export function setupSchemeStorage(root, messages, readGraph, restoreGraph, edit
         },
         forDisplay(diagram) {
             return { ...diagram, blocks: new Map([...diagram.blocks].map(([id, block]) =>
-                [id, { ...block, detail: displayDetail(block) }])) };
+                [id, { ...block, kind: block.source?.startsWith('legal:') ? 'legal' : block.kind,
+                    detail: displayDetail(block) }])) };
         },
         updateList(diagram) {
             if (list.hidden) return;

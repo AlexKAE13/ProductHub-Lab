@@ -171,10 +171,12 @@ function openBlock(kind, block = null) {
     get('group-field').hidden = group || person || groups.length === 0;
     get('unit-field').hidden = !person;
 
-    blockFields.kind.value = kindNames.has(kind) ? kind : 'head';
+    blockFields.kind.value = companyMode && block?.source?.startsWith('legal:') ? 'legal' : (kindNames.has(kind) ? kind : 'head');
     blockFields.title.value = block?.title ?? '';
     blockFields.title.setCustomValidity('');
     blockFields.detail.value = block?.detail ?? '';
+    if (blockFields.role) blockFields.role.value = block?.role ?? '';
+    if (blockFields.influence) blockFields.influence.value = block?.influence ?? '';
     setOptions(blockFields.group, [['', messages.noGroup], ...groups.map(item => [item.id, item.title])],
         block?.group ?? '');
     setOptions(blockFields.unit, [['', messages.noUnit], ...organizationBlocks(false).map(optionFor), ['manual', messages.customUnit]],
@@ -264,6 +266,8 @@ blockForm.addEventListener('submit', event => {
         manualUnit
     };
     if (companyMode) block.source = group ? null : storage.selectedSource();
+    if (blockFields.role) block.role = blockFields.role.value.trim() || null;
+    if (blockFields.influence) block.influence = blockFields.influence.value || null;
     Object.assign(block, old && (!block.group || old.group === block.group)
         ? { x: old.x, y: old.y } : placeBlock(block));
     diagram().blocks.set(block.id, block);

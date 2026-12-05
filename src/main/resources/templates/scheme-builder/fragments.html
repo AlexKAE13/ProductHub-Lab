@@ -57,6 +57,8 @@
                     <option value="site" th:text="#{scheme.kind.site}"></option>
                     <option value="department" th:text="#{scheme.kind.department}"></option>
                     <option value="organization" th:text="#{scheme.kind.organization}"></option>
+                    <option th:if="${crmMap == true}" value="legal" th:text="#{crm.company.legalHeading}"></option>
+                    <option th:if="${crmMap == true}" value="partner" th:text="#{crm.map.externalPartner}"></option>
                 </select>
             </div>
             <div class="field">
@@ -66,6 +68,17 @@
             <div class="field" id="scheme-detail-field">
                 <label for="scheme-detail" id="scheme-detail-label" th:text="#{scheme.detail}"></label>
                 <input type="text" id="scheme-detail" name="detail" maxlength="160">
+            </div>
+            <div class="field" th:if="${crmMap == true and companyTab == 'people'}">
+                <label for="scheme-contact-role" th:text="#{crm.map.contextRole}"></label>
+                <input type="text" id="scheme-contact-role" name="role" maxlength="120">
+                <label for="scheme-influence" th:text="#{crm.map.influence}"></label>
+                <select id="scheme-influence" name="influence">
+                    <option value="" th:text="#{crm.map.influenceUnknown}"></option>
+                    <option value="LOW" th:text="#{crm.map.influenceLow}"></option>
+                    <option value="MEDIUM" th:text="#{crm.map.influenceMedium}"></option>
+                    <option value="HIGH" th:text="#{crm.map.influenceHigh}"></option>
+                </select>
             </div>
             <div class="field" id="scheme-group-field">
                 <label for="scheme-group" th:text="#{scheme.group}"></label>
@@ -99,7 +112,7 @@
                 <select id="scheme-link-to" name="to" required></select>
             </div>
             <div class="field">
-                <label for="scheme-link-label" th:text="#{scheme.link.label}"></label>
+                <label for="scheme-link-label" th:text="${crmMap == true} ? #{crm.map.linkType} : #{scheme.link.label}"></label>
                 <input type="text" id="scheme-link-label" name="label" maxlength="100" list="scheme-link-suggestions">
                 <datalist id="scheme-link-suggestions">
                     <option data-for="organization" th:value="#{scheme.link.reports}"></option>
@@ -177,6 +190,12 @@
             <span data-key="mapChanged" th:text="#{crm.map.changed}"></span>
             <span data-key="mapConflict" th:text="#{crm.map.conflict}"></span>
             <span data-key="mapTotal" th:text="#{crm.map.total}"></span>
+            <span data-key="mapUnassigned" th:text="#{crm.map.unassigned}"></span>
+            <span data-key="mapNoNext" th:text="#{crm.deal.nextMissing}"></span>
+            <span data-key="mapNext" th:text="#{crm.deal.next}"></span>
+            <span data-key="mapInfluenceLOW" th:text="#{crm.map.influenceLow}"></span>
+            <span data-key="mapInfluenceMEDIUM" th:text="#{crm.map.influenceMedium}"></span>
+            <span data-key="mapInfluenceHIGH" th:text="#{crm.map.influenceHigh}"></span>
         </th:block>
     </template>
 </body>

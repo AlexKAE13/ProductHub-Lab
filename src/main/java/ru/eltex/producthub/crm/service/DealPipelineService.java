@@ -2,6 +2,8 @@ package ru.eltex.producthub.crm.service;
 
 import static ru.eltex.producthub.crm.domain.DealForms.clean;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +33,7 @@ import ru.eltex.producthub.security.HubUserDetails;
 @Transactional(readOnly = true)
 public class DealPipelineService {
 
-    public record Draft(Pipeline pipeline, List<Stage> stages, List<Rule> rules) {
+    public record Draft(Pipeline pipeline, List<Stage> stages, List<Rule> rules, List<Rule> publishedRules) {
     }
 
     private final CrmAccess access;
@@ -52,7 +54,7 @@ public class DealPipelineService {
 
     public Draft draft(HubUserDetails user, long id) {
         Pipeline pipeline = get(lead(user), id, false);
-        return new Draft(pipeline, repo.stages(id, true), repo.rules(id, true));
+        return new Draft(pipeline, repo.stages(id, true), repo.rules(id, true), repo.rules(id, false));
     }
 
     @Transactional
@@ -84,6 +86,22 @@ public class DealPipelineService {
             }
         }
         repo.editStage(id, stage, f);
+        repo.nextRevision(id);
+    }
+
+    @Transactional
+    public void moveStage(HubUserDetails user, long id, long stage, long revision, boolean up) {
+        current(user, id, revision);
+        List<Stage> stages = new ArrayList<>(repo.stages(id, true));
+        int index = stages.indexOf(requireStage(stages, stage));
+        int target = index + (up ? -1 : 1);
+        if (target < 0 || target >= stages.size()) {
+            return;
+        }
+        Collections.swap(stages, index, target);
+        for (int i = 0; i < stages.size(); i++) {
+            repo.draftOrder(id, stages.get(i).id(), i + 1);
+        }
         repo.nextRevision(id);
     }
 

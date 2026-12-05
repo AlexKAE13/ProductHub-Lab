@@ -151,6 +151,7 @@
             <span th:text="#{app.version}">Beta 0.1.1</span>
             <span th:text="#{footer.responseTime(${@requestTiming.elapsedMs()})}">Время ответа: 0 мс</span>
             <span th:if="${@environment.matchesProfiles('dev')}" th:text="#{footer.devProfile}">профиль dev</span>
+            <div th:if="${activeMenu == 'crm'}" class="crm-feedback-slot" id="crm-feedback-slot"></div>
         </footer>
     </div>
 </div>

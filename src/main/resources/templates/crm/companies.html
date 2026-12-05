@@ -2,8 +2,19 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title th:text="#{crm.companies}"></title></head>
 <body>
-<main class="content wide">
-    <div class="page-head"><h1 th:text="#{crm.companies}"></h1></div>
+<main class="content wide crm-content" th:with="crmSection='companies'">
+    <div class="page-head" th:with="active=${filter.activeCount()}">
+        <h1 th:text="#{crm.companies}"></h1>
+        <div class="crm-company-action">
+            <a class="btn primary" id="crm-company-add" th:if="${active == 0}"
+               th:href="@{/crm/companies/new(from=${listAddress})}" th:text="#{crm.company.new}"></a>
+            <form th:if="${active > 0}" id="crm-company-reset" th:action="@{/crm/companies#crm-company-filters-toggle}" method="get">
+                <input type="hidden" name="q" th:value="${filter.q}">
+                <input type="hidden" name="descending" th:if="${descending}" value="true">
+                <button class="btn" type="submit" th:text="#{crm.filters.reset}"></button>
+            </form>
+        </div>
+    </div>
     <div class="crm-list-toolbar" th:with="active=${filter.activeCount()}">
         <nav th:replace="~{crm/navigation :: links}"></nav>
         <form class="crm-list-search" th:action="@{/crm/companies}" method="get"
@@ -26,15 +37,6 @@
             </button>
             <noscript><button class="btn" type="submit" th:text="#{crm.search}"></button></noscript>
         </form>
-        <div class="crm-list-action crm-company-action">
-            <a class="btn primary" id="crm-company-add" th:if="${active == 0}"
-               th:href="@{/crm/companies/new(from=${listAddress})}" th:text="#{crm.company.new}"></a>
-            <form th:if="${active > 0}" id="crm-company-reset" th:action="@{/crm/companies#crm-company-filters-toggle}" method="get">
-                <input type="hidden" name="q" th:value="${filter.q}">
-                <input type="hidden" name="descending" th:if="${descending}" value="true">
-                <button class="btn" type="submit" th:text="#{crm.filters.reset}"></button>
-            </form>
-        </div>
     </div>
     <form class="filters crm-company-filters" id="crm-company-filters" th:action="@{/crm/companies#crm-company-filters-toggle}"
           method="get" th:object="${filter}" th:data-filter-error="${filterError}">

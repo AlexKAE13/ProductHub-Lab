@@ -103,6 +103,11 @@ public class PipelineRepository {
                         """).param("pipeline", pipeline).param("stage", stage).query(Long.class).list();
     }
 
+    public void draftOrder(long pipeline, long stage, int position) {
+        db.sql("update crm_stage set draft_order = :position where pipeline_id = :pipeline and id = :stage")
+                .param("position", position).param("pipeline", pipeline).param("stage", stage).update();
+    }
+
     public void nextRevision(long id) {
         sql.update("update crm_pipeline set draft_version = draft_version + 1 where id = ?", id);
     }

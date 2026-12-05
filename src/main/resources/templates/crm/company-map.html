@@ -15,19 +15,22 @@
         </label>
         <output id="scheme-storage-status" class="muted small" role="status"></output>
     </div>
-    <section th:replace="~{scheme-builder/fragments :: workspace}"></section>
+    <div class="crm-map-layout">
+        <section th:replace="~{scheme-builder/fragments :: workspace}"></section>
+        <aside class="block crm-map-side" id="scheme-view-dialog" aria-labelledby="scheme-view-title" hidden>
+            <div class="page-head">
+                <h2 id="scheme-view-title" tabindex="-1"></h2>
+                <button class="btn" type="button" id="scheme-view-close" th:text="#{scheme.library.close}"></button>
+            </div>
+            <p id="scheme-view-detail"></p>
+            <h3 id="scheme-view-deals-title" hidden></h3>
+            <ul class="crm-map-deal-list" id="scheme-view-deals"></ul>
+            <a id="scheme-site-deals" hidden th:text="#{crm.map.siteDeals}"></a>
+        </aside>
+    </div>
     <th:block th:replace="~{scheme-builder/fragments :: dialogs}"></th:block>
     <th:block th:replace="~{scheme-builder/fragments :: messages}"></th:block>
 
-    <dialog class="scheme-dialog" id="scheme-view-dialog" aria-labelledby="scheme-view-title">
-        <h2 id="scheme-view-title"></h2>
-        <p id="scheme-view-detail"></p>
-        <ul id="scheme-view-deals"></ul>
-        <a id="scheme-site-deals" hidden th:text="#{crm.map.siteDeals}"></a>
-        <form method="dialog" class="scheme-dialog-actions">
-            <button type="submit" th:text="#{scheme.library.close}"></button>
-        </form>
-    </dialog>
     <script type="module" th:src="@{/js/scheme-builder.js}"></script>
 </section>
 </body>

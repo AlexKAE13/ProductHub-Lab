@@ -31,6 +31,7 @@ import ru.eltex.producthub.crm.domain.CrmForms.ContactForm;
 import ru.eltex.producthub.crm.domain.CrmForms.Filter;
 import ru.eltex.producthub.crm.domain.CrmForms.LegalForm;
 import ru.eltex.producthub.crm.domain.CrmForms.SiteForm;
+import ru.eltex.producthub.crm.service.CompanyMapService;
 import ru.eltex.producthub.crm.service.CrmAccess;
 import ru.eltex.producthub.crm.service.CrmCompanyService;
 import ru.eltex.producthub.crm.service.CrmRuleException;
@@ -43,10 +44,12 @@ public class CrmController {
     private static final String COMPANIES = "/crm/companies";
     private final CrmCompanyService companies;
     private final CrmAccess access;
+    private final CompanyMapService maps;
 
-    public CrmController(CrmCompanyService companies, CrmAccess access) {
+    public CrmController(CrmCompanyService companies, CrmAccess access, CompanyMapService maps) {
         this.companies = companies;
         this.access = access;
+        this.maps = maps;
     }
 
     @ModelAttribute("activeMenu")
@@ -107,6 +110,7 @@ public class CrmController {
             var detail = companies.detail(user, id);
             model.addAttribute("detail", detail);
             model.addAttribute("company", detail.company());
+            model.addAttribute("activeDeals", maps.activeDeals(user, id));
         } else {
             model.addAttribute("company", companies.company(user, id));
         }

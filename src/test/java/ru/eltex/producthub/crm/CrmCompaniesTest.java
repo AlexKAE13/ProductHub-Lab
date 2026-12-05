@@ -269,7 +269,7 @@ class CrmCompaniesTest {
         var link = Pattern.compile("href=\"(" + card + "[?]from=[^\"]+)\">Контур \\+ 00").matcher(html);
         assertTrue(link.find(), html);
         String cardAddress = HtmlUtils.htmlUnescape(link.group(1));
-        String backLink = "href=\"" + list.replace("&", "&amp;") + "\">К списку";
+        String backLink = "href=\"" + list.replace("&", "&amp;") + "\">К компаниям";
         mvc.perform(get(URI.create(cardAddress)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(backLink)));
@@ -278,7 +278,7 @@ class CrmCompaniesTest {
                 .andExpect(content().string(containsString(backLink)));
         mvc.perform(get(card).param("from", "https://example.com/crm/companies?q=Контур"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("href=\"/crm/companies\">К списку")));
+                .andExpect(content().string(containsString("href=\"/crm/companies\">К компаниям")));
     }
 
     @Test

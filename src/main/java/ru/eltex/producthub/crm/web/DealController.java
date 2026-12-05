@@ -35,6 +35,7 @@ import ru.eltex.producthub.crm.domain.DealData.Outcome;
 import ru.eltex.producthub.crm.domain.DealData.PartyKind;
 import ru.eltex.producthub.crm.domain.DealData.Pipeline;
 import ru.eltex.producthub.crm.domain.DealData.Sort;
+import ru.eltex.producthub.crm.domain.DealData.Stage;
 import ru.eltex.producthub.crm.domain.DealData.State;
 import ru.eltex.producthub.crm.domain.DealData.Work;
 import ru.eltex.producthub.crm.domain.DealForms.DealForm;
@@ -54,7 +55,7 @@ public class DealController {
 
     private static final String BASE = "/crm/deals";
     private static final List<String> FILTERS = List.of("q", "company", "site", "owner", "state", "direction", "partner",
-            "from", "through", "registrationThrough", "registrationExpired", "noNext", "resumeDue", "sort");
+            "from", "through", "registrationThrough", "registrationExpired", "noNext", "resumeDue", "sort", "mine");
     private final DealService service;
     private final CrmAccess access;
     private final MessageSource messages;
@@ -70,10 +71,15 @@ public class DealController {
         return "crm";
     }
 
+    @ModelAttribute("dealBack")
+    public String back(@RequestParam(required = false) String back) {
+        return DealRegistryUi.backAddress(back);
+    }
+
     @GetMapping
     public String registry(@AuthenticationPrincipal HubUserDetails user, @Valid @ModelAttribute("filter") Filter filter,
                            BindingResult errors, @RequestParam(defaultValue = "false") boolean board,
-                           @RequestParam(defaultValue = "0") int page, HttpServletRequest request, Model model) {
+                           @RequestParam(defaultValue = "0") int page, HttpServletRequest request, Locale locale, Model model) {
         var scope = access.require(user);
         List<Pipeline> pipelines = service.pipelines(user);
         Long pipeline = filter.pipeline();
@@ -84,11 +90,42 @@ public class DealController {
         boolean knownPipeline = selected != null && pipelines.stream().anyMatch(p -> p.id() == selected);
         model.addAttribute("selectedPipeline", knownPipeline ? selected : null);
         model.addAttribute("pipelines", pipelines);
-        model.addAttribute("stages", knownPipeline ? service.stages(user, selected) : List.of());
-        model.addAttribute("companies", service.companies(user));
-        model.addAttribute("locations", service.locations(user));
-        model.addAttribute("managers", service.managers(user));
+        var stages = knownPipeline ? service.stages(user, selected) : List.<Stage>of();
+        var companies = service.companies(user);
+        var locations = service.locations(user);
+        var managers = service.managers(user);
+        model.addAttribute("stages", stages);
+        model.addAttribute("companies", companies);
+        model.addAttribute("locations", locations);
+        model.addAttribute("managers", managers);
+        model.addAttribute("registryAddress", DealRegistryUi.registryAddress(request, ""));
+        model.addAttribute("pipelineName", pipelines.stream().filter(p -> selected != null && p.id() == selected)
+                .map(Pipeline::name).findFirst().orElse(""));
+        model.addAttribute("filterError", errors.hasErrors());
+        Map<String, String> values = new LinkedHashMap<>();
+        pipelines.stream().filter(p -> filter.pipeline() != null && p.id() == filter.pipeline()).findFirst()
+                .ifPresent(p -> values.put("pipeline", p.name()));
+        stages.stream().filter(s -> filter.stage() != null && s.id() == filter.stage()).findFirst()
+                .ifPresent(s -> values.put("stage", s.name()));
+        optionLabel(values, "company", companies, filter.company());
+        optionLabel(values, "site", locations, filter.site());
+        optionLabel(values, "owner", managers, filter.owner());
+        if (filter.state() != null) {
+            values.put("state", messages.getMessage("crm.deal.state." + filter.state(), null, locale));
+        }
+        var labels = Map.ofEntries(Map.entry("pipeline", "crm.pipeline"), Map.entry("stage", "crm.deal.stage"),
+                Map.entry("state", "crm.deal.state"), Map.entry("owner", "crm.owner"), Map.entry("direction", "crm.direction"),
+                Map.entry("company", "crm.deal.company"), Map.entry("site", "crm.deal.site"), Map.entry("partner", "crm.deal.partner"),
+                Map.entry("from", "crm.deal.from"), Map.entry("through", "crm.deal.through"),
+                Map.entry("registrationThrough", "crm.deal.registrationThrough"), Map.entry("registrationExpired", "crm.deal.registrationExpired"),
+                Map.entry("noNext", "crm.deal.noNext"), Map.entry("resumeDue", "crm.deal.resumeDue"));
+        Map<String, String> localized = new LinkedHashMap<>();
+        labels.forEach((key, message) -> localized.put(key, messages.getMessage(message, null, locale)));
+        model.addAttribute("chips", DealRegistryUi.chips(request, localized, values));
         model.addAttribute("leading", scope.leading());
+        model.addAttribute("mine", Boolean.TRUE.equals(filter.mine()));
+        model.addAttribute("scopePersonalUrl", DealRegistryUi.viewScope(request, true));
+        model.addAttribute("scopeTeamUrl", DealRegistryUi.viewScope(request, false));
         model.addAttribute("board", board);
         model.addAttribute("states", State.values());
         model.addAttribute("sorts", Sort.values());
@@ -97,6 +134,7 @@ public class DealController {
             if (board) {
                 var columns = service.board(user, filter, selected);
                 model.addAttribute("columns", columns);
+                model.addAttribute("boardEmpty", columns.stream().noneMatch(column -> column.count() > 0));
                 Map<Long, String> stageLinks = new LinkedHashMap<>();
                 for (var c : columns) {
                     var url = UriComponentsBuilder.fromPath(BASE).queryParam("pipeline", selected).queryParam("stage", c.stage().id());
@@ -116,6 +154,13 @@ public class DealController {
         return "crm/deals/index";
     }
 
+    private static void optionLabel(Map<String, String> values, String key, List<Option> options, Long id) {
+        if (id != null) {
+            options.stream().filter(option -> option.id() == id).findFirst()
+                    .ifPresent(option -> values.put(key, option.name()));
+        }
+    }
+
     @GetMapping("/{id}")
     public String card(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
                        @RequestParam(required = false) EventKind event, Model model) {
@@ -123,6 +168,8 @@ public class DealController {
         var scope = access.require(user);
         boolean canManage = scope.leading() || card.deal().ownerId() == user.getId();
         model.addAttribute("card", card);
+        model.addAttribute("transitionBlocks", service.transitionBlocks(card));
+        model.addAttribute("canOpenCompany", service.canOpenCompany(user, card.deal().companyId()));
         model.addAttribute("canManage", canManage);
         model.addAttribute("managers", canManage ? service.managers(user) : List.of());
         model.addAttribute("assignees", service.taskAssignees(user, card));
@@ -153,7 +200,7 @@ public class DealController {
                          BindingResult validation, Model model) {
         if (!validation.hasErrors()) {
             try {
-                return redirect(service.create(user, form));
+                return redirect(service.create(user, form), (String) model.getAttribute("dealBack"));
             } catch (CrmRuleException error) {
                 model.addAttribute("error", error.code());
             }
@@ -177,7 +224,7 @@ public class DealController {
         if (!validation.hasErrors()) {
             try {
                 service.edit(user, id, form);
-                return redirect(id);
+                return redirect(id, (String) model.getAttribute("dealBack"));
             } catch (CrmRuleException error) {
                 model.addAttribute("error", error.code());
             }
@@ -191,7 +238,7 @@ public class DealController {
             throw new AccessDeniedException("CRM deal owner required");
         }
         var companies = new ArrayList<>(service.companies(user));
-        var sites = new ArrayList<>(service.locations(user));
+        var sites = new ArrayList<>(service.siteOptions(user));
         if (deal != null && companies.stream().noneMatch(c -> c.id() == deal.companyId())) {
             companies.add(new Option(deal.companyId(), deal.companyName()));
             sites.addAll(service.locationsForDeal(user, deal.id()));
@@ -205,17 +252,27 @@ public class DealController {
     }
 
     @GetMapping("/work")
-    public String work(@AuthenticationPrincipal HubUserDetails user, @RequestParam(defaultValue = "TODAY") Work view, Model model) {
+    public String work(@AuthenticationPrincipal HubUserDetails user, @RequestParam(defaultValue = "TODAY") Work view,
+                       @RequestParam(defaultValue = "false") boolean mine, Model model) {
         model.addAttribute("mode", view);
+        model.addAttribute("leading", access.require(user).leading());
+        model.addAttribute("today", service.today());
         model.addAttribute("modes", Work.values());
-        model.addAttribute("tasks", service.work(user, view));
+        model.addAttribute("mine", mine);
+        model.addAttribute("tasks", service.work(user, view, mine));
         return "crm/deals/work";
     }
 
     @PostMapping("/{id}/stage")
     public String stage(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @RequestParam long stage,
-                        @RequestParam long version, RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.transition(user, id, stage, version));
+                        @RequestParam long version, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        try {
+            service.transition(user, id, stage, version);
+        } catch (CrmRuleException error) {
+            redirect.addFlashAttribute("stageError", error.code());
+            redirect.addFlashAttribute("error", error.code());
+        }
+        return redirect(id, back);
     }
 
     @PostMapping("/{id}/stage/board")
@@ -231,91 +288,92 @@ public class DealController {
 
     @PostMapping("/{id}/pause")
     public String pause(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @RequestParam long version,
-                        @RequestParam @Size(max = 600) String reason, @RequestParam LocalDate resumeOn, RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.pause(user, id, version, reason, resumeOn));
+                        @RequestParam @Size(max = 600) String reason, @RequestParam LocalDate resumeOn, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.pause(user, id, version, reason, resumeOn));
     }
 
     @PostMapping("/{id}/resume")
     public String resume(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @RequestParam long version,
-                         RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.resume(user, id, version));
+                         @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.resume(user, id, version));
     }
 
     @PostMapping("/{id}/close")
     public String close(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @RequestParam long version,
                          @RequestParam Outcome outcome, @RequestParam(defaultValue = "") @Size(max = 600) String reason,
-                         RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.close(user, id, version, outcome, reason));
+                         @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.close(user, id, version, outcome, reason));
     }
 
     @PostMapping("/{id}/team")
     public String addTeam(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @RequestParam long member,
-                          RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.addTeam(user, id, member));
+                          @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.addTeam(user, id, member));
     }
 
     @PostMapping("/{id}/parties")
     public String party(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
-                        @Valid @ModelAttribute PartyForm f, BindingResult validation, RedirectAttributes redirect) {
-        return validated(user, id, validation, redirect, () -> service.addParty(user, id, f));
+                        @Valid @ModelAttribute PartyForm f, BindingResult validation, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return validated(user, id, validation, back, redirect, () -> service.addParty(user, id, f));
     }
 
     @PostMapping("/{id}/tasks")
     public String task(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
-                       @Valid @ModelAttribute TaskForm f, BindingResult validation, RedirectAttributes redirect) {
-        return validated(user, id, validation, redirect, () -> service.addTask(user, id, f));
+                       @Valid @ModelAttribute TaskForm f, BindingResult validation, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return validated(user, id, validation, back, redirect, () -> service.addTask(user, id, f));
     }
 
     @PostMapping("/{id}/tasks/{task}/next")
     public String next(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long task,
-                       RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.markNext(user, id, task));
+                       @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.markNext(user, id, task));
     }
 
     @PostMapping("/{id}/tasks/{task}/complete")
     public String complete(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long task,
-                           RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.complete(user, id, task));
+                           @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.complete(user, id, task));
     }
 
     @PostMapping("/{id}/proposals")
     public String proposal(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
-                           @Valid @ModelAttribute ProposalForm f, BindingResult validation, RedirectAttributes redirect) {
-        return validated(user, id, validation, redirect, () -> service.addProposal(user, id, f));
+                           @Valid @ModelAttribute ProposalForm f, BindingResult validation, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return validated(user, id, validation, back, redirect, () -> service.addProposal(user, id, f));
     }
 
     @PostMapping("/{id}/proposals/{proposal}/confirm")
     public String confirm(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long proposal,
-                          @RequestParam LocalDate confirmedOn, RedirectAttributes redirect) {
-        return action(id, redirect, () -> service.confirm(user, id, proposal, confirmedOn));
+                          @RequestParam LocalDate confirmedOn, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return action(id, back, redirect, () -> service.confirm(user, id, proposal, confirmedOn));
     }
 
     @PostMapping("/{id}/events")
     public String event(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
-                        @Valid @ModelAttribute EventForm f, BindingResult validation, RedirectAttributes redirect) {
-        return validated(user, id, validation, redirect, () -> service.addEvent(user, id, f));
+                        @Valid @ModelAttribute EventForm f, BindingResult validation, @RequestParam(required = false) String back, RedirectAttributes redirect) {
+        return validated(user, id, validation, back, redirect, () -> service.addEvent(user, id, f));
     }
 
     private String validated(HubUserDetails user, long id, BindingResult validation,
-                             RedirectAttributes redirect, Runnable operation) {
+                             String back, RedirectAttributes redirect, Runnable operation) {
         if (validation.hasErrors()) {
             service.deal(user, id);
             redirect.addFlashAttribute("error", "crm.error.fields");
-            return redirect(id);
+            return redirect(id, back);
         }
-        return action(id, redirect, operation);
+        return action(id, back, redirect, operation);
     }
 
-    private static String action(long id, RedirectAttributes redirect, Runnable operation) {
+    private static String action(long id, String back, RedirectAttributes redirect, Runnable operation) {
         try {
             operation.run();
         } catch (CrmRuleException error) {
             redirect.addFlashAttribute("error", error.code());
         }
-        return redirect(id);
+        return redirect(id, back);
     }
 
-    private static String redirect(long id) {
-        return "redirect:" + BASE + "/" + id;
+    private static String redirect(long id, String back) {
+        String safe = DealRegistryUi.backAddress(back);
+        return "redirect:" + BASE + "/" + id + (safe == null ? "" : "?back=" + DealRegistryUi.encode(safe));
     }
 }

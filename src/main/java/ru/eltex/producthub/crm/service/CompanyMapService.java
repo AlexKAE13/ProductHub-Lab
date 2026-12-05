@@ -72,6 +72,12 @@ public class CompanyMapService {
                 diagram, context.sources(), context.sites(), deals.companyMapDeals(scope, id));
     }
 
+    public List<MapDeal> activeDeals(HubUserDetails user, long id) {
+        Scope scope = access.require(user);
+        visible(scope, id);
+        return deals.activeCompanyDeals(scope, id);
+    }
+
     @Transactional
     public long save(HubUserDetails user, long id, Kind kind, String contextKey, long expected, Diagram diagram) {
         Scope scope = access.require(user);
@@ -141,7 +147,7 @@ public class CompanyMapService {
         var items = new ArrayList<Source>();
         items.add(new Source("company:" + company.id(), "head", company.name(), "", "", List.of()));
         for (var entry : companies.legalEntities(company.id())) {
-            items.add(new Source("legal:" + entry.id(), "organization", entry.name(),
+            items.add(new Source("legal:" + entry.id(), "legal", entry.name(),
                     entry.identifierType() + " " + entry.identifierNumber(), "", List.of()));
         }
         for (Site site : sites) {

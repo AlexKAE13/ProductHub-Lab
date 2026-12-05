@@ -71,7 +71,7 @@ class CrmDealsTest {
         mvc.perform(get("/crm/pipelines")).andExpect(status().isForbidden());
         mvc.perform(get("/crm/deals").param("board", "true").param("direction", "Wi-Fi"))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("crm-board")))
-                .andExpect(content().string(containsString("185000.00 RUB")))
+                .andExpect(content().string(containsString("185 000 ₽")))
                 .andExpect(content().string(not(containsString("6800.00 USD"))));
     }
 
@@ -276,15 +276,61 @@ class CrmDealsTest {
     @Test
     @WithUserDetails("sales")
     void registryAndWorkQueuePutControlsBelowTheHeading() throws Exception {
-        mvc.perform(get("/crm/deals").param("q", "DEMO-1042").param("board", "true"))
+        mvc.perform(get("/crm/deals").param("q", "DEMO-1042").param("board", "true").param("direction", "Wi-Fi"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(stringContainsInOrder("<h1>Сделки</h1>", "class=\"crm-list-toolbar\"",
-                        "aria-label=\"CRM\"", "class=\"crm-list-search\"", "form=\"deal-filters\"", "value=\"DEMO-1042\"",
-                        "form=\"deal-filters\" name=\"board\"", "value=\"true\"", "id=\"crm-board\"")));
+                .andExpect(content().string(stringContainsInOrder("<h1>Сделки</h1>", "class=\"crm-section-nav\"",
+                        "aria-label=\"CRM\"", "class=\"crm-list-search\"", "value=\"DEMO-1042\"",
+                        "aria-pressed=\"true\">Канбан", "class=\"crm-filter-chips\"", "Wi-Fi", "id=\"crm-board\"")));
         mvc.perform(get("/crm/deals/work").param("view", "OVERDUE"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(stringContainsInOrder("<h1>Рабочий список</h1>", "class=\"crm-list-toolbar\"",
-                        "aria-label=\"CRM\"", "class=\"actions crm-work-views\"")));
+                .andExpect(content().string(stringContainsInOrder("<h1>Рабочий список</h1>", "class=\"crm-section-nav\"",
+                        "class=\"crm-work-tools\"", "aria-current=\"page\"", ">Просрочено</a>", "Сделки, требующие внимания")));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void headCanNarrowToPersonalScopeAndReturnToWorkPosition() throws Exception {
+        mvc.perform(get("/crm/deals").param("mine", "true")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Мои сделки и сделки с моим участием")))
+                .andExpect(content().string(not(containsString("Wi-Fi на Северной площадке"))));
+        String returnTo = "/crm/deals/work?view=OVERDUE&mine=true#task-10";
+        mvc.perform(get("/crm/deals/{id}", demo()).param("back", returnTo)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/crm/deals/work?view=OVERDUE&amp;mine=true#task-10\"")))
+                .andExpect(content().string(containsString("В рабочий список")));
+        mvc.perform(get("/crm/deals/{id}", demo()).param("back", "//invalid.example/"))
+                .andExpect(content().string(containsString("href=\"/crm/deals\">К сделкам")));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void pipelineCanMoveStageBeforePublishing() throws Exception {
+        long id = pipeline();
+        List<Long> initial = stages(id);
+        long revision = revision(id);
+        mvc.perform(post("/crm/pipelines/{id}/stages/{stage}/move", id, initial.get(1)).with(csrf())
+                        .param("revision", value(revision)).param("up", "true"))
+                .andExpect(redirectedUrl("/crm/pipelines/" + id));
+        assertEquals(initial.get(1), db.queryForObject(
+                "select id from crm_stage where pipeline_id = ? order by draft_order, id limit 1", Long.class, id));
+        assertEquals(initial.getFirst(), stages(id).getFirst());
+        assertEquals(revision + 1, revision(id));
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void longKanbanColumnKeepsItsCountAndLinksToTheFilteredRegistry() throws Exception {
+        long deal = demo();
+        db.update("""
+                insert into crm_deal (company_id, pipeline_id, stage_id, owner_id, name, direction, state)
+                select d.company_id, d.pipeline_id, d.stage_id, d.owner_id,
+                    concat('Длинное название для проверки канбана ', r.n), d.direction, 'ACTIVE'
+                from crm_deal d cross join system_range(1, 30) r(n) where d.id = ?
+                """, deal);
+        mvc.perform(get("/crm/deals").param("board", "true").param("direction", "Wi-Fi"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"count\">31")))
+                .andExpect(content().string(containsString("direction=Wi-Fi")))
+                .andExpect(content().string(containsString("Длинное название для проверки канбана")));
     }
 
     private void rule(long pipeline, long from, long to, String field, String task) throws Exception {

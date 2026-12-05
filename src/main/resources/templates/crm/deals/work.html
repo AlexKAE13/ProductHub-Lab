@@ -2,27 +2,47 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title th:text="#{crm.deal.work}"></title></head>
 <body>
-<main class="content wide">
-    <div class="page-head"><h1 th:text="#{crm.deal.work}"></h1></div>
-    <div class="crm-list-toolbar">
-        <nav th:replace="~{crm/navigation :: links}"></nav>
-        <nav class="actions crm-work-views" th:aria-label="#{crm.deal.work}">
-            <a th:each="v : ${modes}" class="btn" th:classappend="${v == mode} ? 'primary'"
-               th:aria-current="${v == mode} ? 'page' : null"
-               th:href="@{/crm/deals/work(view=${v})}" th:text="#{${'crm.deal.work.' + v.name()}}"></a>
-            <a class="btn" th:href="@{/crm/deals(noNext=true)}" th:text="#{crm.deal.noNext}"></a>
-            <a class="btn" th:href="@{/crm/deals(resumeDue=true)}" th:text="#{crm.deal.resumeDue}"></a>
-        </nav>
+<main class="content wide crm-content" th:with="crmSection='work'">
+    <div class="page-head">
+        <div>
+            <h1 th:text="#{crm.deal.work}"></h1>
+            <p class="crm-data-scope" th:text="${leading and !mine} ? #{crm.deal.tasks.team} : #{crm.deal.tasks.personal}"></p>
+            <nav class="crm-scope-links" th:if="${leading}" th:aria-label="#{crm.deal.scope}">
+                <a th:if="${!mine}" th:href="@{/crm/deals/work(view=${mode},mine=true)}" th:text="#{crm.deal.scope.showPersonal}"></a>
+                <a th:if="${mine}" th:href="@{/crm/deals/work(view=${mode})}" th:text="#{crm.deal.scope.showTeam}"></a>
+            </nav>
+        </div>
     </div>
-    <p class="empty-note" th:if="${tasks.isEmpty()}" th:text="#{crm.deal.tasks.empty}"></p>
-    <table class="table" th:unless="${tasks.isEmpty()}">
-        <thead><tr><th th:text="#{crm.deal.name}"></th><th th:text="#{crm.deal.tasks}"></th>
+    <div class="crm-shell-nav"><nav th:replace="~{crm/navigation :: links}"></nav></div>
+    <div class="crm-work-tools">
+        <nav class="crm-view-switch" th:aria-label="#{crm.deal.work}">
+            <a th:each="v : ${modes}" th:aria-current="${v == mode} ? 'page' : null"
+               th:href="@{/crm/deals/work(view=${v},mine=${mine ? true : null})}" th:text="#{${'crm.deal.work.' + v.name()}}"></a>
+        </nav>
+        <aside class="actions crm-work-links" th:aria-label="#{crm.deal.attention}">
+            <span class="muted small" th:text="#{crm.deal.attention}"></span>
+            <a class="crm-secondary-link" th:href="@{/crm/deals(noNext=true,mine=${mine ? true : null})}" th:text="#{crm.deal.noNext}"></a>
+            <a class="crm-secondary-link" th:href="@{/crm/deals(resumeDue=true,mine=${mine ? true : null})}" th:text="#{crm.deal.resumeDue}"></a>
+        </aside>
+    </div>
+    <p class="empty-note" th:if="${tasks.isEmpty()}" th:text="#{${'crm.deal.tasks.empty.' + mode.name()}}"></p>
+    <div class="crm-table-scroll" role="region" tabindex="0" th:unless="${tasks.isEmpty()}" th:aria-label="#{crm.deal.tasks}">
+    <table class="table crm-work-table">
+        <thead><tr><th th:text="#{crm.deal.task}"></th><th th:text="#{crm.deal.name}"></th>
             <th th:text="#{crm.deal.assignee}"></th><th th:text="#{crm.deal.dueOn}"></th></tr></thead>
-        <tbody><tr th:each="t : ${tasks}">
-            <td><a th:href="@{/crm/deals/{id}(id=${t.dealId})}" th:text="${t.dealName}"></a></td>
-            <td th:text="${t.title}"></td><td th:text="${t.assigneeName}"></td><td th:text="${#temporals.format(t.dueOn, 'dd.MM.yyyy')}"></td>
+        <tbody><tr th:each="t : ${tasks}" th:id="${'task-' + t.id}">
+            <td><a th:href="@{/crm/deals/{id}(id=${t.dealId},back=${'/crm/deals/work?view=' + mode.name() + (mine ? '&mine=true' : '') + '#task-' + t.id})} + ${'#task-' + t.id}"
+                   th:text="${t.title}"></a></td>
+            <td class="muted" th:text="${t.dealName}"></td>
+            <td th:text="${t.assigneeName}"></td>
+            <td><div class="crm-deadline">
+                <span th:if="${t.dueOn.isBefore(today)}" class="crm-step-status overdue-tag" th:text="#{crm.deal.work.OVERDUE}"></span>
+                <span th:if="${t.dueOn.isEqual(today)}" class="crm-step-status" th:text="#{crm.deal.dueToday}"></span>
+                <time th:datetime="${t.dueOn}" th:text="${#temporals.format(t.dueOn, 'dd.MM.yyyy')}"></time>
+            </div></td>
         </tr></tbody>
     </table>
+    </div>
 </main>
 </body>
 </html>

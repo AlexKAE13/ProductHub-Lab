@@ -81,6 +81,12 @@ public class DealPipelineController {
         return validated(user, id, validation, redirect, () -> pipelines.editStage(user, id, stage, form));
     }
 
+    @PostMapping("/{id}/stages/{stage}/move")
+    public String moveStage(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long stage,
+                            @RequestParam long revision, @RequestParam boolean up, RedirectAttributes redirect) {
+        return action(id, redirect, () -> pipelines.moveStage(user, id, stage, revision, up));
+    }
+
     @PostMapping("/{id}/rules")
     public String rule(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
                        @Valid @ModelAttribute RuleForm form, BindingResult validation, RedirectAttributes redirect) {

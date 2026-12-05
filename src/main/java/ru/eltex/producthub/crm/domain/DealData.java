@@ -76,6 +76,9 @@ public final class DealData {
     public record Column(Stage stage, List<Deal> deals, List<Total> totals, long count) {
     }
 
+    public record SiteOption(long id, long companyId, String name) {
+    }
+
     public record Option(long id, String name) {
     }
 

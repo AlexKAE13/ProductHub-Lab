@@ -2,7 +2,7 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title th:text="#{${titleKey}}"></title></head>
 <body>
-<main class="content">
+<main class="content crm-content">
     <p><a th:href="@{${backPath}}" th:text="${company == null} ? #{crm.companies} : ${company.name}"></a></p>
     <h1 th:text="#{${titleKey}}"></h1>
     <form class="block" th:action="@{${formAction}}" method="post" th:object="${form}">

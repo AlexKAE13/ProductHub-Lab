@@ -7,8 +7,11 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
@@ -28,9 +31,11 @@ import ru.eltex.producthub.crm.domain.DealData.EventKind;
 import ru.eltex.producthub.crm.domain.DealData.Option;
 import ru.eltex.producthub.crm.domain.DealData.Outcome;
 import ru.eltex.producthub.crm.domain.DealData.Pipeline;
+import ru.eltex.producthub.crm.domain.DealData.Proposal;
 import ru.eltex.producthub.crm.domain.DealData.RequiredField;
 import ru.eltex.producthub.crm.domain.DealData.Rule;
 import ru.eltex.producthub.crm.domain.DealData.RuleAssignee;
+import ru.eltex.producthub.crm.domain.DealData.SiteOption;
 import ru.eltex.producthub.crm.domain.DealData.Stage;
 import ru.eltex.producthub.crm.domain.DealData.State;
 import ru.eltex.producthub.crm.domain.DealData.Task;
@@ -103,6 +108,10 @@ public class DealService {
         return visible(access.require(user), id);
     }
 
+    public boolean canOpenCompany(HubUserDetails user, long company) {
+        return companies.company(access.require(user), company).isPresent();
+    }
+
     public List<Option> companies(HubUserDetails user) {
         return deals.companies(access.require(user));
     }
@@ -111,17 +120,23 @@ public class DealService {
         return deals.locations(access.require(user));
     }
 
-    public List<Option> locationsForDeal(HubUserDetails user, long id) {
+    public List<SiteOption> siteOptions(HubUserDetails user) {
+        return deals.siteOptions(access.require(user));
+    }
+
+    public List<SiteOption> locationsForDeal(HubUserDetails user, long id) {
         Deal d = deal(user, id);
-        return companies.sites(d.companyId()).stream().map(s -> new Option(s.id(), s.name())).toList();
+        return companies.sites(d.companyId()).stream().map(s -> new SiteOption(s.id(), d.companyId(), s.name())).toList();
     }
 
     public List<Option> managers(HubUserDetails user) {
         return companies.managers(access.require(user).team()).stream().map(m -> new Option(m.id(), m.fullName())).toList();
     }
 
-    public List<Task> work(HubUserDetails user, Work mode) {
-        return deals.work(access.require(user), mode, today());
+    public List<Task> work(HubUserDetails user, Work mode, boolean mine) {
+        Scope scope = access.require(user);
+        Scope selected = mine && scope.leading() ? new Scope(scope.userId(), scope.team(), false) : scope;
+        return deals.work(selected, mode, today());
     }
 
     public List<Option> taskAssignees(HubUserDetails user, Card card) {
@@ -347,20 +362,44 @@ public class DealService {
                 : new TransitionPreview(rule.taskTitle(), workingDays(today(), rule.taskDays()));
     }
 
+    public Map<Long, String> transitionBlocks(Card card) {
+        Deal d = card.deal();
+        Map<Long, String> result = new LinkedHashMap<>();
+        if (d.state() == State.ACTIVE) {
+            List<Rule> rules = pipelines.rules(d.pipelineId(), false);
+            for (Stage target : card.stages()) {
+                if (target.id() == d.stageId()) {
+                    continue;
+                }
+                try {
+                    checkTransition(d, target.id(), card.stages(), rules, card::proposals);
+                } catch (CrmRuleException error) {
+                    result.put(target.id(), error.code());
+                }
+            }
+        }
+        return result;
+    }
+
     private Rule checkTransition(Deal d, long target, List<Stage> stages, List<Rule> rules) {
+        return checkTransition(d, target, stages, rules, () -> deals.proposals(d.id()));
+    }
+
+    private Rule checkTransition(Deal d, long target, List<Stage> stages, List<Rule> rules,
+                                 Supplier<List<Proposal>> proposals) {
         Stage from = stage(stages, d.stageId());
         Stage to = stage(stages, target);
         Rule rule = rules.stream().filter(r -> r.fromStage() == from.id() && r.toStage() == to.id())
                 .findFirst().orElse(null);
         if (rule != null) {
-            verifyRule(d, rule);
+            verifyRule(d, rule, proposals);
         } else if (stages.indexOf(to) != stages.indexOf(from) + 1) {
             throw new CrmRuleException("crm.deal.error.transition");
         }
         return rule;
     }
 
-    private void verifyRule(Deal d, Rule rule) {
+    private void verifyRule(Deal d, Rule rule, Supplier<List<Proposal>> proposals) {
         if (rule.needsNext() && d.nextTaskId() == null) {
             throw new CrmRuleException("crm.deal.error.needNext");
         }
@@ -372,8 +411,8 @@ public class DealService {
             case DESCRIPTION -> !d.description().isBlank();
             case SITE -> d.siteId() != null;
             case REGISTRATION_REF -> !d.registrationRef().isBlank();
-            case PROPOSAL -> !deals.proposals(d.id()).isEmpty();
-            case CONFIRMED_PROPOSAL -> deals.proposals(d.id()).stream().anyMatch(p -> p.confirmedOn() != null);
+            case PROPOSAL -> !proposals.get().isEmpty();
+            case CONFIRMED_PROPOSAL -> proposals.get().stream().anyMatch(p -> p.confirmedOn() != null);
         };
         if (!present) {
             throw new CrmRuleException("crm.deal.error.need." + field.name());

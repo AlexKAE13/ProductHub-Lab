@@ -25,6 +25,7 @@ import ru.eltex.producthub.crm.domain.DealData.EventKind;
 import ru.eltex.producthub.crm.domain.DealData.Option;
 import ru.eltex.producthub.crm.domain.DealData.Party;
 import ru.eltex.producthub.crm.domain.DealData.Proposal;
+import ru.eltex.producthub.crm.domain.DealData.SiteOption;
 import ru.eltex.producthub.crm.domain.DealData.Stage;
 import ru.eltex.producthub.crm.domain.DealData.Task;
 import ru.eltex.producthub.crm.domain.DealData.Total;
@@ -72,11 +73,12 @@ public class DealRepository {
     }
 
     private Search search(Scope scope, Filter f, LocalDate today, Long pipeline) {
-        Map<String, Object> args = visibility(scope);
+        Scope selected = scope.leading() && Boolean.TRUE.equals(f.mine()) ? new Scope(scope.userId(), scope.team(), false) : scope;
+        Map<String, Object> args = visibility(selected);
         var where = new StringBuilder(VISIBLE);
         String q = clean(f.q());
         if (!q.isEmpty()) {
-            Optional<Long> numberMatch = exactNumber(scope, q);
+            Optional<Long> numberMatch = exactNumber(selected, q);
             if (numberMatch.isPresent()) {
                 where.append(" and d.id = :number");
                 args.put("number", numberMatch.get());
@@ -165,15 +167,27 @@ public class DealRepository {
         }
     }
 
-    public record MapDeal(long id, String name, Long siteId) {
+    public record MapDeal(long id, String name, Long siteId, String stage, String owner, String next, LocalDate due) {
     }
 
     public List<MapDeal> companyMapDeals(Scope scope, long company) {
-        return db.sql("select d.id, d.name, d.site_id " + SOURCE + VISIBLE
-                        + " and d.company_id = :company order by d.updated_at desc, d.id desc")
+        return companyDeals(scope, company, false);
+    }
+
+    public List<MapDeal> activeCompanyDeals(Scope scope, long company) {
+        return companyDeals(scope, company, true);
+    }
+
+    private List<MapDeal> companyDeals(Scope scope, long company, boolean activeOnly) {
+        return db.sql("""
+                        select d.id, d.name, d.site_id, st.name stage, u.full_name owner_name, nt.title next_title, nt.due_on
+                        """ + DISPLAY + VISIBLE + " and d.company_id = :company"
+                        + (activeOnly ? " and d.state = 'ACTIVE'" : "")
+                        + " order by d.updated_at desc, d.id desc" + (activeOnly ? " limit 5" : ""))
                 .params(visibility(scope)).param("company", company)
-                .query((rs, row) -> new MapDeal(rs.getLong("id"), rs.getString("name"),
-                        rs.getObject("site_id", Long.class))).list();
+                .query((rs, row) -> new MapDeal(rs.getLong("id"), rs.getString("name"), rs.getObject("site_id", Long.class),
+                        rs.getString("stage"), rs.getString("owner_name"), rs.getString("next_title"),
+                        rs.getObject("due_on", LocalDate.class))).list();
     }
 
     public Optional<Deal> find(Scope scope, long id) {
@@ -219,12 +233,17 @@ public class DealRepository {
     }
 
     public List<Option> locations(Scope scope) {
+        return siteOptions(scope).stream().map(s -> new Option(s.id(), s.name())).toList();
+    }
+
+    public List<SiteOption> siteOptions(Scope scope) {
         return db.sql("""
-                        select s.id, concat(c.name, ' / ', s.name) name from crm_site s join crm_company c on c.id = s.company_id
+                        select s.id, c.id company_id, concat(c.name, ' / ', s.name) name
+                        from crm_site s join crm_company c on c.id = s.company_id
                         where c.team_code = :team and c.deleted = false
                           and (:lead = true or exists (select 1 from crm_assignment a where a.company_id = c.id and a.user_id = :viewer))
                         order by c.name, s.name, s.id
-                        """).params(visibility(scope)).query(Option.class).list();
+                        """).params(visibility(scope)).query(SiteOption.class).list();
     }
 
     public List<Option> team(long deal) {

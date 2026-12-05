@@ -40,7 +40,7 @@ public final class DealForms {
                          State state, @Positive Long company, @Positive Long site, @Positive Long owner,
                          @Size(max = 80) String direction, @Size(max = 200) String partner,
                          LocalDate from, LocalDate through, LocalDate registrationThrough, Boolean registrationExpired,
-                         Boolean noNext, Boolean resumeDue, Sort sort) {
+                         Boolean noNext, Boolean resumeDue, Sort sort, Boolean mine) {
     }
 
     public record TaskForm(@NotBlank @Size(max = 180) String title, @Size(max = 1200) String description,
