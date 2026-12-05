@@ -1047,3 +1047,14 @@ td .inline .link-btn.danger { margin-left: 12px; }
 .games-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 1rem; align-items: start; }
 .games-frame iframe { width: 100%; height: 760px; border: 0; }
 @media (max-width: 800px) { .games-layout { grid-template-columns: 1fr; } }
+
+.crm-company-tabs { flex-wrap: wrap; }
+.crm-company-tabs > [aria-current="page"] { color: var(--text); background: var(--accent-soft); }
+.crm-company-summary .specs-grid { margin: 0; }
+.crm-map-context { margin-bottom: 10px; }
+.crm-map-context label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.crm-map-context select { max-width: 100%; }
+.crm-map-context output { margin-left: auto; }
+.crm-company-map[data-editing="false"] .scheme-canvas [data-block] { cursor: pointer; touch-action: auto; }
+.crm-company-map .crm-map-list { margin: 0; overflow-x: auto; }
+.crm-company-map .scheme-toolbar > div { gap: 8px; }

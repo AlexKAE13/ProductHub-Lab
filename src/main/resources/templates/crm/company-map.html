@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="scheme-builder crm-company-map" id="scheme-builder" th:fragment="editor" th:with="crmMap=${true}"
+         th:attr="data-drawing-url=@{/js/scheme-drawing.js},data-storage-url=@{/js/crm-company-map.js},
+                  data-company-mode=${companyTab == 'people' ? 'people' : 'organization'},
+                  data-editing=${editing},data-saved-url=@{/crm/companies/{id}/maps/{kind}(id=${company.id},kind=${companyTab == 'people' ? 'PEOPLE' : 'STRUCTURE'})},
+                  data-deal-url=@{/crm/deals},data-site-url=@{/crm/deals(company=${company.id})}">
+    <div class="actions crm-map-context">
+        <label th:if="${companyTab == 'people'}">
+            <span th:text="#{crm.map.context}"></span>
+            <select id="scheme-context" disabled>
+                <option value="company" th:text="#{crm.company.scope}"></option>
+            </select>
+        </label>
+        <output id="scheme-storage-status" class="muted small" role="status"></output>
+    </div>
+    <section th:replace="~{scheme-builder/fragments :: workspace}"></section>
+    <th:block th:replace="~{scheme-builder/fragments :: dialogs}"></th:block>
+    <th:block th:replace="~{scheme-builder/fragments :: messages}"></th:block>
+
+    <dialog class="scheme-dialog" id="scheme-view-dialog" aria-labelledby="scheme-view-title">
+        <h2 id="scheme-view-title"></h2>
+        <p id="scheme-view-detail"></p>
+        <ul id="scheme-view-deals"></ul>
+        <a id="scheme-site-deals" hidden th:text="#{crm.map.siteDeals}"></a>
+        <form method="dialog" class="scheme-dialog-actions">
+            <button type="submit" th:text="#{scheme.library.close}"></button>
+        </form>
+    </dialog>
+    <script type="module" th:src="@{/js/scheme-builder.js}"></script>
+</section>
+</body>
+</html>

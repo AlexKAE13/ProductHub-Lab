@@ -1,26 +1,38 @@
 <!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title th:text="${detail.company.name}"></title></head>
+<head><title th:text="${company.name}"></title></head>
 <body>
-<main class="content wide" th:with="company=${detail.company}">
+<main class="content wide">
     <p class="actions">
         <a th:href="@{${backToList}}" th:text="#{crm.backToCompanies}"></a>
         <a th:href="@{/crm/deals(company=${company.id})}" th:text="#{crm.deal.companyDeals}"></a>
     </p>
     <div class="page-head">
         <h1 th:text="${company.name}"></h1>
-        <a class="btn" th:unless="${editing}" th:href="@{${modeAddress}}" th:text="#{common.edit}"></a>
+        <a class="btn" th:unless="${editing}" th:href="@{${modeAddress}}" data-map-edit th:text="#{common.edit}"></a>
         <div class="actions" th:if="${editing}">
-            <a class="btn" th:href="@{${companyPath + '/edit' + registrySuffix}}" th:text="#{crm.company.edit}"></a>
-            <a class="btn primary" th:href="@{${modeAddress}}" th:text="#{crm.edit.done}"></a>
+            <a class="btn" th:if="${companyTab == 'overview'}" th:href="@{${companyPath + '/edit' + registrySuffix}}" th:text="#{crm.company.edit}"></a>
+            <a class="btn primary" th:href="@{${modeAddress}}" data-map-edit th:text="#{crm.edit.done}"></a>
         </div>
     </div>
+    <nav class="scheme-modes crm-company-tabs" th:aria-label="#{crm.company.tabs}">
+        <a class="btn" th:href="@{${overviewAddress}}" th:aria-current="${companyTab == 'overview'} ? 'page' : null"
+           th:text="#{crm.company.overview}"></a>
+        <a class="btn" th:href="@{${structureAddress}}" th:aria-current="${companyTab == 'structure'} ? 'page' : null"
+           th:text="#{crm.company.structure}"></a>
+        <a class="btn" th:href="@{${peopleAddress}}" th:aria-current="${companyTab == 'people'} ? 'page' : null"
+           th:text="#{crm.company.people}"></a>
+    </nav>
+    <div th:if="${companyTab != 'overview'}" th:insert="~{crm/company-map :: editor}"></div>
+    <th:block th:if="${companyTab == 'overview'}">
+    <section class="block crm-company-summary" th:aria-label="#{crm.company.overview}">
     <dl class="specs-grid">
         <div><dt th:text="#{crm.category}"></dt><dd th:text="${company.category}"></dd></div>
         <div><dt th:text="#{crm.region}"></dt><dd th:text="${company.region}"></dd></div>
         <div><dt th:text="#{crm.industry}"></dt><dd th:text="${company.industry}"></dd></div>
         <div><dt th:text="#{crm.channel}"></dt><dd th:text="${company.channel}"></dd></div>
     </dl>
+    </section>
 
     <section class="block">
         <div class="page-head">
@@ -133,6 +145,7 @@
             </tr></tbody>
         </table>
     </section>
+    </th:block>
 </main>
 </body>
 </html>

@@ -165,6 +165,17 @@ public class DealRepository {
         }
     }
 
+    public record MapDeal(long id, String name, Long siteId) {
+    }
+
+    public List<MapDeal> companyMapDeals(Scope scope, long company) {
+        return db.sql("select d.id, d.name, d.site_id " + SOURCE + VISIBLE
+                        + " and d.company_id = :company order by d.updated_at desc, d.id desc")
+                .params(visibility(scope)).param("company", company)
+                .query((rs, row) -> new MapDeal(rs.getLong("id"), rs.getString("name"),
+                        rs.getObject("site_id", Long.class))).list();
+    }
+
     public Optional<Deal> find(Scope scope, long id) {
         return db.sql("select " + COLUMNS + DISPLAY + VISIBLE + " and d.id = :id").params(visibility(scope)).param("id", id)
                 .query(Deal.class).optional();

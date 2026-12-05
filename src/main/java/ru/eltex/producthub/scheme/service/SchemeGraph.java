@@ -33,7 +33,13 @@ public record SchemeGraph(@NotNull @Valid Diagram organization, @NotNull @Valid 
             @NotNull @Pattern(regexp = "(?:" + ID + ")?") String unit,
             @NotNull @Size(max = 160) String manualUnit,
             @NotNull Double x,
-            @NotNull Double y) {
+            @NotNull Double y,
+            @Pattern(regexp = "(?:company|legal|site|contact):[1-9][0-9]{0,18}") String source) {
+
+        public Block(String id, String kind, String title, String detail, String group, String unit,
+                     String manualUnit, Double x, Double y) {
+            this(id, kind, title, detail, group, unit, manualUnit, x, y, null);
+        }
     }
 
     public record Link(
@@ -43,7 +49,7 @@ public record SchemeGraph(@NotNull @Valid Diagram organization, @NotNull @Valid 
             @NotNull @Size(max = 100) String label) {
     }
 
-    boolean hasValidReferences() {
+    public boolean hasValidReferences() {
         Set<String> ids = new HashSet<>();
         Map<String, String> units = new HashMap<>();
         for (Block block : organization.blocks) {

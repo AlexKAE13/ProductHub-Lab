@@ -95,18 +95,47 @@ public class CrmController {
 
     @GetMapping("/companies/{id}")
     public String detail(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
-                         @RequestParam(defaultValue = "false") boolean edit, Model model) {
-        model.addAttribute("detail", companies.detail(user, id));
-        boolean canAssign = edit && access.require(user).leading();
+                         @RequestParam(defaultValue = "false") boolean edit,
+                         @RequestParam(defaultValue = "overview") String tab,
+                         @RequestParam(defaultValue = "company") String context, Model model) {
+        String activeTab = switch (tab) {
+            case "structure", "people" -> tab;
+            default -> "overview";
+        };
+        boolean overview = "overview".equals(activeTab);
+        if (overview) {
+            var detail = companies.detail(user, id);
+            model.addAttribute("detail", detail);
+            model.addAttribute("company", detail.company());
+        } else {
+            model.addAttribute("company", companies.company(user, id));
+        }
+
+        boolean canAssign = overview && edit && access.require(user).leading();
         String from = (String) model.getAttribute("registryReturn");
         model.addAttribute("companyPath", path(id, ""));
         model.addAttribute("registrySuffix", from == null ? "" : "?from=" + encode(from));
         model.addAttribute("backToList", from == null ? COMPANIES : from);
-        model.addAttribute("modeAddress", keepRegistry(edit ? path(id, "") : editingPath(id), from));
+        model.addAttribute("modeAddress", keepRegistry(cardAddress(id, !edit, activeTab, context), from));
+        model.addAttribute("overviewAddress", keepRegistry(cardAddress(id, edit, "overview", "company"), from));
+        model.addAttribute("structureAddress", keepRegistry(cardAddress(id, edit, "structure", "company"), from));
+        model.addAttribute("peopleAddress", keepRegistry(cardAddress(id, edit, "people", "company"), from));
+        model.addAttribute("companyTab", activeTab);
         model.addAttribute("editing", edit);
         model.addAttribute("canAssign", canAssign);
         model.addAttribute("managers", canAssign ? companies.managers(user) : List.of());
         return "crm/detail";
+    }
+
+    private static String cardAddress(long id, boolean editing, String tab, String context) {
+        String address = editing ? editingPath(id) : path(id, "");
+        if (!"overview".equals(tab)) {
+            address += (editing ? "&" : "?") + "tab=" + tab;
+        }
+        if ("people".equals(tab) && context.matches("(?:site|deal):[1-9][0-9]{0,18}")) {
+            address += "&context=" + encode(context);
+        }
+        return address;
     }
 
     @GetMapping("/companies/new")

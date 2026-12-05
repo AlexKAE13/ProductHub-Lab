@@ -940,3 +940,5 @@ html[data-theme="dark"] .prio-flag.prio-LOW { color: #5b97ee; } html[data-theme=
 .chips-field:focus-within { border-color: color-mix(in srgb, var(--accent) 70%, transparent); outline: 3px solid color-mix(in srgb, var(--accent) 20%, transparent); }
 .chip { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
+
+.crm-company-tabs > [aria-current="page"] { background: var(--seg-on); box-shadow: var(--shadow-sm); }

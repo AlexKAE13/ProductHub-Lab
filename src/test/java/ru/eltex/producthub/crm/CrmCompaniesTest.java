@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
@@ -209,7 +212,8 @@ class CrmCompaniesTest {
                     defaults.wallpaper(), null, defaults.blur(), defaults.dim());
             settings.save(userId, UserSettingsView.DEFAULTS.withLook(look));
             for (String page : new String[]{"/crm", "/crm/companies/" + companyId, "/crm/companies/new",
-                    "/crm/companies/" + companyId + "?edit=true"}) {
+                    "/crm/companies/" + companyId + "?edit=true",
+                    "/crm/companies/" + companyId + "?tab=structure", "/crm/companies/" + companyId + "?tab=people&edit=true"}) {
                 mvc.perform(get(page)).andExpect(status().isOk())
                         .andExpect(content().string(theme == UiTheme.MODERN
                                 ? containsString("theme-modern") : not(containsString("theme-modern"))));
@@ -275,6 +279,72 @@ class CrmCompaniesTest {
         mvc.perform(get(card).param("from", "https://example.com/crm/companies?q=Контур"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/crm/companies\">К списку")));
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void companyMapsUseSeparateVersionsAndRejectForeignSources() throws Exception {
+        long id = company("Северный Контур (демо)");
+        long other = company("Орион Проект (демо)");
+        long contact = db.queryForObject("select id from crm_contact where company_id = ?", Long.class, id);
+        long site = db.queryForObject("select min(id) from crm_site where company_id = ?", Long.class, id);
+        long foreignLegal = db.queryForObject("select id from crm_legal_entity where company_id = ?", Long.class, other);
+        String companyMap = "/crm/companies/" + id + "/maps/";
+        String companyPage = "/crm/companies/" + id;
+        mvc.perform(get(companyPage)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("block crm-company-summary")))
+                .andExpect(content().string(containsString("?tab=structure")))
+                .andExpect(content().string(containsString("?tab=people")));
+        mvc.perform(get(companyPage).param("tab", "people").param("edit", "true").param("context", "site:" + site))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("data-company-mode=\"people\"")))
+                .andExpect(content().string(containsString(companyMap + "PEOPLE")))
+                .andExpect(content().string(containsString("id=\"scheme-source\"")))
+                .andExpect(content().string(containsString("context=site%3A" + site)));
+        mvc.perform(get(companyMap + "STRUCTURE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(0))
+                .andExpect(jsonPath("$.diagram.blocks[1].source").value(org.hamcrest.Matchers.startsWith("legal:")));
+
+        String people = """
+                {"version":0,"diagram":{"blocks":[
+                  {"id":"1","kind":"person","title":"Контакт проекта","detail":"Согласует","group":"",
+                   "unit":"","manualUnit":"","x":30,"y":40,"source":"contact:%d"}],"links":[]}}
+                """.formatted(contact);
+        mvc.perform(put(companyMap + "PEOPLE").param("context", "site:" + site).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(people))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(put(companyMap + "PEOPLE").param("context", "site:" + site).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(people))
+                .andExpect(status().isConflict());
+        mvc.perform(get(companyMap + "PEOPLE").param("context", "site:" + site))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.diagram.blocks[0].title").value("Контакт проекта"));
+        mvc.perform(get(companyMap + "PEOPLE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(0))
+                .andExpect(jsonPath("$.diagram.blocks[0].title").value("Тестовый контакт"));
+        mvc.perform(put(companyMap + "STRUCTURE").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(people.replace("contact:" + contact, "legal:" + foreignLegal).replace("person", "organization")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/crm/companies/{id}/maps/PEOPLE", other)).andExpect(status().isNotFound());
+        mvc.perform(put("/crm/companies/{id}/maps/PEOPLE", other).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(people))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void structureShowsOnlyAccessibleDealsEvenOnTheSameSite() throws Exception {
+        long id = company("Северный Контур (демо)");
+        long site = db.queryForObject("select min(id) from crm_site where company_id = ?", Long.class, id);
+        long own = db.queryForObject("select id from crm_deal where legacy_number = 'DEMO-1042'", Long.class);
+        long other = db.queryForObject("select id from crm_deal where legacy_number = 'DEMO-1043'", Long.class);
+        db.update("update crm_deal set company_id = ?, site_id = ? where id in (?, ?)", id, site, own, other);
+        String maps = "/crm/companies/" + id + "/maps/";
+        mvc.perform(get(maps + "STRUCTURE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deals.length()").value(1))
+                .andExpect(jsonPath("$.deals[0].id").value((int) own))
+                .andExpect(jsonPath("$.deals[0].siteId").value((int) site));
+        mvc.perform(get(maps + "PEOPLE").param("context", "deal:" + own)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.diagram.blocks[0].title").value("Тестовый контакт"));
+        mvc.perform(get(maps + "PEOPLE").param("context", "deal:" + other)).andExpect(status().isNotFound());
     }
 
     private long company(String name) {
