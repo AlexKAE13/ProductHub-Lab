@@ -807,6 +807,21 @@ td.bulk-cell, th.bulk-cell { width: 52px; text-align: center; cursor: pointer; }
 .filters > label.grow { flex: 1 1 220px; }
 .filters > label.grow input { width: 100%; }
 
+.crm-company-toolbar {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 8px 14px;
+    margin-bottom: 14px;
+}
+.crm-company-search { display: flex; gap: 8px; min-width: 0; align-items: center; }
+.crm-company-search input[type="search"] { flex: 1 1 0; min-width: 0; }
+.crm-company-action { text-align: right; min-width: 11rem; }
+.crm-company-action .btn, #crm-company-filters-toggle { white-space: nowrap; }
+.crm-company-filters[hidden], #crm-company-filters-toggle[hidden] { display: none; }
+.crm-company-filters > label { flex: 1 1 9rem; min-width: 0; }
+.crm-company-filters > label :is(input, select) { width: 100%; max-width: 100%; }
+
 /* Дашборд: блоки укладываются плотно в колонки, без пустот между ними */
 .dash-grid { display: block; column-width: 340px; column-gap: 14px; }
 .dash-grid > .block { break-inside: avoid; margin: 0 0 14px; display: inline-block; width: 100%; }
@@ -824,6 +839,14 @@ td.bulk-cell, th.bulk-cell { width: 52px; text-align: center; cursor: pointer; }
     .specs-grid { grid-template-columns: minmax(0, 1fr); }
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .page-head { flex-wrap: wrap; }
+}
+@container content (max-width: 920px) {
+    .crm-company-toolbar { grid-template-columns: minmax(0, 1fr) max-content; }
+    .crm-company-search { grid-column: 1 / -1; grid-row: 2; }
+}
+@container content (max-width: 590px) {
+    .crm-company-toolbar { grid-template-columns: minmax(0, 1fr); }
+    .crm-company-action { text-align: left; min-width: 0; }
 }
 @container content (max-width: 560px) { .kpis { grid-template-columns: minmax(0, 1fr); } .hero h1 { font-size: 22px; } }
 .kanban { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }

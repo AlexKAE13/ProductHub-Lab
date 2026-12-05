@@ -79,7 +79,7 @@ public class CrmRepository {
                 .query((rs, row) -> new Scope(userId, rs.getString("team_code"), rs.getBoolean("is_lead"))).optional();
     }
 
-    public Page<Company> list(Scope scope, Filter filter, PageRequest page) {
+    public Page<Company> list(Scope scope, Filter filter, PageRequest page, boolean descending) {
         Map<String, Object> params = parameters(scope);
         StringBuilder where = new StringBuilder(VISIBLE);
         if (!filter.q().isEmpty()) {
@@ -103,7 +103,8 @@ public class CrmRepository {
             return new PageImpl<>(List.of(), page, total);
         }
         List<Company> rows = db.sql("select " + COMPANY_COLUMNS + " " + where
-                        + " order by lower(c.name), c.id limit :limit offset :offset")
+                        + (descending ? " order by lower(c.name) desc, c.id desc" : " order by lower(c.name), c.id")
+                        + " limit :limit offset :offset")
                 .params(params).param("limit", page.getPageSize()).param("offset", page.getOffset())
                 .query(COMPANY).list();
         return new PageImpl<>(rows, page, total);

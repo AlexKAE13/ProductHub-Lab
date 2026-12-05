@@ -44,8 +44,8 @@ public class CrmCompanyService {
         this.audit = audit;
     }
 
-    public Page<Company> list(HubUserDetails user, Filter filter, int page) {
-        return repo.list(access.require(user), filter, PageRequest.of(page, 25));
+    public Page<Company> list(HubUserDetails user, Filter filter, int page, boolean descending) {
+        return repo.list(access.require(user), filter, PageRequest.of(page, 25), descending);
     }
 
     public Company company(HubUserDetails user, long id) {

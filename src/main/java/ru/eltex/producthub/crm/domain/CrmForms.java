@@ -89,6 +89,11 @@ public final class CrmForms {
             industry = clean(industry);
             channel = clean(channel);
         }
+
+        public int activeCount() {
+            return (int) List.of(category, region, industry, channel).stream().filter(value -> !value.isEmpty()).count()
+                    + (owner == null ? 0 : 1);
+        }
     }
 
     public static String identifier(String value) {

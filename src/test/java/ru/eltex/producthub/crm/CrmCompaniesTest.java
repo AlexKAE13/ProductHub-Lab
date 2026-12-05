@@ -3,6 +3,7 @@ package ru.eltex.producthub.crm;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +25,7 @@ import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
 import ru.eltex.producthub.settings.Look;
 import ru.eltex.producthub.settings.UiTheme;
@@ -210,6 +216,65 @@ class CrmCompaniesTest {
             }
         }
         settings.save(userId, UserSettingsView.DEFAULTS);
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void toolbarReplacesAddActionOnlyWhenFiltersAreApplied() throws Exception {
+        mvc.perform(get("/crm/companies").param("q", "Контур").param("region", "  "))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Добавить компанию")))
+                .andExpect(content().string(not(containsString("Сбросить фильтры"))))
+                .andExpect(content().string(containsString("Северный Контур (демо)")));
+        mvc.perform(get("/crm/companies").param("q", "Контур").param("region", "Сибирь").param("channel", "Прямой"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Фильтры. Применено: 2")))
+                .andExpect(content().string(containsString("Сбросить фильтры")))
+                .andExpect(content().string(containsString("/crm/companies#crm-company-filters-toggle")))
+                .andExpect(content().string(containsString("name=\"q\" value=\"Контур\"")))
+                .andExpect(content().string(not(containsString("Добавить компанию"))));
+        mvc.perform(get("/crm/companies").param("q", "0000 0000 01").header("HX-Request", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Северный Контур (демо)")))
+                .andExpect(content().string(not(containsString("crm-company-toolbar"))));
+        mvc.perform(get("/crm/companies").param("q", "абракадабра").header("HX-Request", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Найдено компаний: 0")));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void openingAndEditingACompanyRetainsSearchFiltersSortAndPage() throws Exception {
+        String team = db.queryForObject("select team_code from crm_company where id = ?", String.class,
+                company("Северный Контур (демо)"));
+        for (int i = 0; i < 26; i++) {
+            db.update("""
+                    insert into crm_company (team_code, name, category, region, industry, channel)
+                    values (?, ?, 'Заказчик', 'Сибирь', 'Промышленность', 'Прямой')
+                    """, team, "Контур + %02d".formatted(i));
+        }
+
+        String list = "/crm/companies?q=%D0%9A%D0%BE%D0%BD%D1%82%D1%83%D1%80+%2B&region=%D0%A1%D0%B8%D0%B1%D0%B8%D1%80%D1%8C&descending=true&page=1";
+        String html = mvc.perform(get("/crm/companies").param("q", "Контур +").param("region", "Сибирь")
+                        .param("descending", "true").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("aria-sort=\"descending\"")))
+                .andExpect(content().string(not(containsString("Контур + 01"))))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String card = "/crm/companies/" + company("Контур + 00");
+        var link = Pattern.compile("href=\"(" + card + "[?]from=[^\"]+)\">Контур \\+ 00").matcher(html);
+        assertTrue(link.find(), html);
+        String cardAddress = HtmlUtils.htmlUnescape(link.group(1));
+        String backLink = "href=\"" + list.replace("&", "&amp;") + "\">К списку";
+        mvc.perform(get(URI.create(cardAddress)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(backLink)));
+        mvc.perform(get(URI.create(cardAddress + "&edit=true")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(backLink)));
+        mvc.perform(get(card).param("from", "https://example.com/crm/companies?q=Контур"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/crm/companies\">К списку")));
     }
 
     private long company(String name) {

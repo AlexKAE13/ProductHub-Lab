@@ -1,6 +1,12 @@
 package ru.eltex.producthub.crm.web;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import jakarta.validation.Valid;
 
@@ -12,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -47,14 +54,42 @@ public class CrmController {
         return "crm";
     }
 
+    @ModelAttribute("registryReturn")
+    public String registryReturn(@RequestParam(name = "from", required = false) String from) {
+        if (from == null || from.length() > 4096) {
+            return null;
+        }
+        try {
+            URI target = URI.create(from);
+            return !target.isAbsolute() && target.getRawAuthority() == null && target.getRawFragment() == null
+                    && COMPANIES.equals(target.getRawPath()) && target.getRawQuery() != null ? from : null;
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     @GetMapping({"", "/companies"})
     public String list(@AuthenticationPrincipal HubUserDetails user, @Valid @ModelAttribute("filter") Filter filter,
-                       BindingResult result, @RequestParam(defaultValue = "0") int page, Model model) {
-        model.addAttribute("leading", access.require(user).leading());
-        model.addAttribute("managers", companies.managers(user));
+                       BindingResult result, @RequestParam(defaultValue = "0") int page,
+                       @RequestParam(defaultValue = "false") boolean descending,
+                       @RequestHeader(name = "HX-Request", defaultValue = "false") boolean partial, Model model) {
+        boolean leading = access.require(user).leading();
+        model.addAttribute("descending", descending);
+        model.addAttribute("filterError", result.hasErrors());
         if (!result.hasErrors()) {
-            model.addAttribute("page", companies.list(user, filter, Math.max(page, 0)));
+            var results = companies.list(user, filter, Math.max(page, 0), descending);
+            int current = results.getNumber();
+            model.addAttribute("page", results);
+            model.addAttribute("listAddress", listAddress(filter, current, descending));
+            model.addAttribute("sortAddress", listAddress(filter, 0, !descending));
+            model.addAttribute("previousAddress", listAddress(filter, current - 1, descending));
+            model.addAttribute("nextAddress", listAddress(filter, current + 1, descending));
         }
+        if (partial) {
+            return "crm/companies :: results";
+        }
+        model.addAttribute("leading", leading);
+        model.addAttribute("managers", leading ? companies.managers(user) : List.of());
         return "crm/companies";
     }
 
@@ -63,6 +98,11 @@ public class CrmController {
                          @RequestParam(defaultValue = "false") boolean edit, Model model) {
         model.addAttribute("detail", companies.detail(user, id));
         boolean canAssign = edit && access.require(user).leading();
+        String from = (String) model.getAttribute("registryReturn");
+        model.addAttribute("companyPath", path(id, ""));
+        model.addAttribute("registrySuffix", from == null ? "" : "?from=" + encode(from));
+        model.addAttribute("backToList", from == null ? COMPANIES : from);
+        model.addAttribute("modeAddress", keepRegistry(edit ? path(id, "") : editingPath(id), from));
         model.addAttribute("editing", edit);
         model.addAttribute("canAssign", canAssign);
         model.addAttribute("managers", canAssign ? companies.managers(user) : List.of());
@@ -82,7 +122,7 @@ public class CrmController {
         access.require(user);
         if (!result.hasErrors()) {
             try {
-                return "redirect:" + path(companies.addCompany(user, data), "");
+                return "redirect:" + keepRegistry(path(companies.addCompany(user, data), ""), (String) model.getAttribute("registryReturn"));
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -105,7 +145,7 @@ public class CrmController {
         if (!result.hasErrors()) {
             try {
                 companies.editCompany(user, id, data);
-                return "redirect:" + editingPath(id);
+                return "redirect:" + keepRegistry(editingPath(id), (String) model.getAttribute("registryReturn"));
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -126,7 +166,7 @@ public class CrmController {
         if (!result.hasErrors()) {
             try {
                 companies.addLegal(user, id, data);
-                return "redirect:" + editingPath(id);
+                return "redirect:" + keepRegistry(editingPath(id), (String) model.getAttribute("registryReturn"));
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -147,7 +187,7 @@ public class CrmController {
             return siteForm(user, id, model);
         }
         companies.addSite(user, id, data);
-        return "redirect:" + editingPath(id);
+        return "redirect:" + keepRegistry(editingPath(id), (String) model.getAttribute("registryReturn"));
     }
 
     private String siteForm(HubUserDetails user, long id, Model model) {
@@ -175,7 +215,7 @@ public class CrmController {
         if (!result.hasErrors()) {
             try {
                 companies.saveContact(user, id, contactId, data);
-                return "redirect:" + editingPath(id);
+                return "redirect:" + keepRegistry(editingPath(id), (String) model.getAttribute("registryReturn"));
             } catch (CrmRuleException error) {
                 ruleError(model, error);
             }
@@ -194,7 +234,8 @@ public class CrmController {
 
     @PostMapping("/companies/{id}/assignments")
     public String assign(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
-                         @Valid @ModelAttribute AssignmentForm data, BindingResult result, RedirectAttributes redirect) {
+                         @Valid @ModelAttribute AssignmentForm data, BindingResult result,
+                         @RequestParam(name = "from", required = false) String from, RedirectAttributes redirect) {
         if (result.hasErrors()) {
             if (!access.require(user).leading()) {
                 throw new org.springframework.security.access.AccessDeniedException("CRM team lead required");
@@ -208,7 +249,7 @@ public class CrmController {
                 redirect.addFlashAttribute("assignmentError", error.code());
             }
         }
-        return "redirect:" + editingPath(id);
+        return "redirect:" + keepRegistry(editingPath(id), registryReturn(from));
     }
 
     private static void ruleError(Model model, CrmRuleException error) {
@@ -220,9 +261,37 @@ public class CrmController {
         model.addAttribute("company", company);
         model.addAttribute("formKind", kind);
         model.addAttribute("titleKey", title);
-        model.addAttribute("formAction", action);
-        model.addAttribute("backPath", company == null ? COMPANIES : editingPath(company.id()));
+        String from = (String) model.getAttribute("registryReturn");
+        model.addAttribute("formAction", keepRegistry(action, from));
+        model.addAttribute("backPath", company == null ? (from == null ? COMPANIES : from)
+                : keepRegistry(editingPath(company.id()), from));
         return "crm/form";
+    }
+
+    private static String listAddress(Filter filter, int page, boolean descending) {
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("q", filter.q());
+        parameters.put("category", filter.category());
+        parameters.put("region", filter.region());
+        parameters.put("industry", filter.industry());
+        parameters.put("channel", filter.channel());
+        parameters.put("owner", filter.owner() == null ? "" : filter.owner().toString());
+        parameters.put("descending", descending ? "true" : "");
+        parameters.put("page", page > 0 ? Integer.toString(page) : "");
+        String query = parameters.entrySet().stream().filter(entry -> !entry.getValue().isEmpty())
+                .map(entry -> entry.getKey() + "=" + encode(entry.getValue())).collect(Collectors.joining("&"));
+        return query.isEmpty() ? COMPANIES : COMPANIES + "?" + query;
+    }
+
+    private static String keepRegistry(String address, String from) {
+        if (from == null || COMPANIES.equals(from)) {
+            return address;
+        }
+        return address + (address.contains("?") ? "&" : "?") + "from=" + encode(from);
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     private static String path(long id, String suffix) {
