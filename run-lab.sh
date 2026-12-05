@@ -11,10 +11,13 @@ if [[ -z "${LAB_JAVA_HOME:-}" ]]; then
     fi
 fi
 
+mkdir -p data/tmp
 lab_env=(env -i "HOME=$HOME" "PATH=$LAB_JAVA_HOME/bin:$PATH" "JAVA_HOME=$LAB_JAVA_HOME")
-"${lab_env[@]}" ./mvnw -o -DskipTests package
+"${lab_env[@]}" MAVEN_OPTS=-Djava.io.tmpdir=/tmp \
+    ./mvnw -o "-Dmaven.repo.local=$PWD/../maven-cache.nosync" -DskipTests package
 
-exec "${lab_env[@]}" "$LAB_JAVA_HOME/bin/java" -jar target.nosync/product-hub-lab.jar \
+exec "${lab_env[@]}" "$LAB_JAVA_HOME/bin/java" "-Djava.io.tmpdir=$PWD/data/tmp" \
+    -jar target.nosync/product-hub-lab.jar \
     --spring.config.location=classpath:/ \
     --spring.profiles.active=dev \
     --spring.application.name=product-hub-lab \
