@@ -161,6 +161,13 @@ public class DealController {
         }
     }
 
+    @PostMapping("/{id}/flag")
+    public String flag(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
+                       @RequestParam String flag, @RequestParam(required = false) String back) {
+        service.setFlag(user, id, flag);
+        return redirect(id, back);
+    }
+
     @GetMapping("/{id}")
     public String card(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id,
                        @RequestParam(required = false) EventKind event, Model model) {
@@ -243,6 +250,13 @@ public class DealController {
             companies.add(new Option(deal.companyId(), deal.companyName()));
             sites.addAll(service.locationsForDeal(user, deal.id()));
         }
+        var quarters = new ArrayList<String>();
+        for (int year = 2027; year <= 2032; year++) {
+            for (int quarter = 1; quarter <= 4; quarter++) {
+                quarters.add(quarter + "Q " + String.format("%02d", year % 100) + "'");
+            }
+        }
+        model.addAttribute("quarters", quarters);
         model.addAttribute("existing", deal);
         model.addAttribute("sites", sites);
         model.addAttribute("companies", companies);
@@ -252,7 +266,7 @@ public class DealController {
     }
 
     @GetMapping("/work")
-    public String work(@AuthenticationPrincipal HubUserDetails user, @RequestParam(defaultValue = "TODAY") Work view,
+    public String work(@AuthenticationPrincipal HubUserDetails user, @RequestParam(defaultValue = "ALL") Work view,
                        @RequestParam(defaultValue = "false") boolean mine, Model model) {
         model.addAttribute("mode", view);
         model.addAttribute("leading", access.require(user).leading());
@@ -260,7 +274,59 @@ public class DealController {
         model.addAttribute("modes", Work.values());
         model.addAttribute("mine", mine);
         model.addAttribute("tasks", service.work(user, view, mine));
+        model.addAttribute("taskDeals", service.taskDeals(user));
+        model.addAttribute("taskAssignees", service.taskMembers(user));
+        model.addAttribute("taskCounts", service.work(user, view, mine).stream()
+                .collect(java.util.stream.Collectors.groupingBy(ru.eltex.producthub.crm.domain.DealData.Task::status, java.util.stream.Collectors.counting())));
+        model.addAttribute("viewer", user.getId());
         return "crm/deals/work";
+    }
+
+    @GetMapping("/work/archive")
+    public String taskArchive(@AuthenticationPrincipal HubUserDetails user,
+                              @RequestParam(defaultValue = "") String q, Model model) {
+        String query = q.strip();
+        var groups = new java.util.LinkedHashMap<String, java.util.List<ru.eltex.producthub.crm.domain.DealData.Task>>();
+        for (var task : service.archivedTasks(user)) {
+            String text = (task.title() + " " + task.dealName() + " " + task.assigneeName()).toLowerCase(java.util.Locale.ROOT);
+            if (!text.contains(query.toLowerCase(java.util.Locale.ROOT))) continue;
+            String day = task.doneAt() == null ? "Без даты закрытия" : task.doneAt().toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+            groups.computeIfAbsent(day, ignored -> new java.util.ArrayList<>()).add(task);
+        }
+        model.addAttribute("archiveGroups", groups);
+        model.addAttribute("query", query);
+        return "crm/deals/task-archive";
+    }
+
+    @PostMapping("/work/tasks")
+    public String workTask(@AuthenticationPrincipal HubUserDetails user, @RequestParam long dealId,
+                           @Valid @ModelAttribute TaskForm form, BindingResult validation, RedirectAttributes redirect) {
+        if (validation.hasErrors()) {
+            redirect.addFlashAttribute("error", "crm.error.fields");
+        } else {
+            try { service.addTask(user, dealId, form); }
+            catch (CrmRuleException error) { redirect.addFlashAttribute("error", error.code()); }
+        }
+        return "redirect:/crm/deals/work";
+    }
+
+    @PostMapping("/{id}/tasks/{task}/archive")
+    public String archiveTask(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long task,
+                              @RequestParam(defaultValue = "ALL") Work view,
+                              @RequestParam(defaultValue = "false") boolean mine) {
+        service.archiveTask(user, id, task);
+        return "redirect:/crm/deals/work?view=" + view.name() + (mine ? "&mine=true" : "");
+    }
+
+    @PostMapping("/{id}/tasks/{task}/status")
+    public String taskStatus(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long task,
+                             @RequestParam String status, @RequestParam(defaultValue = "ALL") Work view,
+                             @RequestParam(defaultValue = "false") boolean mine, RedirectAttributes redirect) {
+        try {
+            service.changeTaskStatus(user, id, task, status);
+            if ("DONE".equals(status)) redirect.addFlashAttribute("taskCompleted", true);
+        } catch (CrmRuleException error) { redirect.addFlashAttribute("error", error.code()); }
+        return "redirect:/crm/deals/work?view=" + view.name() + (mine ? "&mine=true" : "");
     }
 
     @PostMapping("/{id}/stage")
@@ -332,7 +398,11 @@ public class DealController {
     @PostMapping("/{id}/tasks/{task}/complete")
     public String complete(@AuthenticationPrincipal HubUserDetails user, @PathVariable long id, @PathVariable long task,
                            @RequestParam(required = false) String back, RedirectAttributes redirect) {
-        return action(id, back, redirect, () -> service.complete(user, id, task));
+        try {
+            service.complete(user, id, task);
+            redirect.addFlashAttribute("taskCompleted", true);
+        } catch (CrmRuleException error) { redirect.addFlashAttribute("error", error.code()); }
+        return redirect(id, back);
     }
 
     @PostMapping("/{id}/proposals")

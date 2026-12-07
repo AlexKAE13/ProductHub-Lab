@@ -33,6 +33,7 @@
     <script th:src="@{/js/product-site-links.js}" defer></script>
     <script th:src="@{/js/modern.js}" th:if="${look.modern}" defer></script>
     <script th:src="@{/js/controls.js}" th:if="${look.modern}" defer></script>
+    <script th:src="@{/js/list-toolbar.js}" defer></script>
 </head>
 <body th:class="${@currentSettings.get().bodyClasses()}" th:attr="data-view=${pageView},data-route=${pageRoute}">
 <script>(function () { var b = document.body; if (b.classList.contains('layout-side') && window.innerWidth < 1100 && !b.classList.contains('sidebar-collapsed')) { b.classList.add('sidebar-collapsed'); b.dataset.autoCollapsed = '1'; } })();</script>

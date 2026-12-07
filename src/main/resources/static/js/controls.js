@@ -56,6 +56,22 @@ function initSeg(seg) {
   const sync = () => spans().forEach(s => s.classList.toggle('on', isOn(s)));
   seg.addEventListener('change', sync);
 
+  let submitFrame = 0;
+  seg.afterSegmentMotion = (submit) => {
+    if (REDUCED) { submit(); return; }
+    cancelAnimationFrame(submitFrame);
+    const finish = () => {
+      if (seg.classList.contains('pressed') || seg.classList.contains('dragging')
+          || !sx.settled || !sw.settled || !ss.settled) {
+        submitFrame = requestAnimationFrame(finish);
+        return;
+      }
+      submitFrame = 0;
+      submit();
+    };
+    submitFrame = requestAnimationFrame(finish);
+  };
+
   seg._place = (opts) => {
     const on = onSpan();
     if (!on || !on.offsetWidth) { thumb.style.opacity = on ? 1 : 0; return; }

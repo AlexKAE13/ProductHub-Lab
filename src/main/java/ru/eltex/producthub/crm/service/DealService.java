@@ -139,13 +139,61 @@ public class DealService {
         return deals.work(selected, mode, today());
     }
 
+    public List<Task> archivedTasks(HubUserDetails user) {
+        return deals.archivedTasks(access.require(user));
+    }
+
+    public List<Option> taskMembers(HubUserDetails user) {
+        return deals.taskMembers(access.require(user));
+    }
+
+    public List<Option> taskDeals(HubUserDetails user) {
+        return deals.taskDeals(access.require(user));
+    }
+
+    @Transactional
+    public void archiveTask(HubUserDetails user, long id, long taskId) {
+        Scope scope = access.require(user);
+        Deal deal = lock(scope, id);
+        Task task = task(id, taskId);
+        if (!scope.leading() && task.assigneeId() != user.getId() && deal.ownerId() != user.getId()) {
+            throw new AccessDeniedException("Only a deal or task owner can archive the task");
+        }
+        deals.archiveTask(id, taskId);
+        if (Objects.equals(deal.nextTaskId(), taskId)) deals.next(id, null);
+        event(user, id, EventKind.TASK, null, "В архив", task.title(), "");
+    }
+
+    @Transactional
+    public void changeTaskStatus(HubUserDetails user, long id, long taskId, String status) {
+        if (!List.of("NEW", "IN_PROGRESS", "REVIEW", "DONE").contains(status)) {
+            throw new IllegalArgumentException("Invalid task status");
+        }
+        if ("DONE".equals(status)) {
+            complete(user, id, taskId);
+            return;
+        }
+        Scope scope = access.require(user);
+        Deal deal = lock(scope, id);
+        ensureActive(deal);
+        Task task = task(id, taskId);
+        if (!scope.leading() && task.assigneeId() != user.getId() && deal.ownerId() != user.getId()) {
+            throw new AccessDeniedException("Only a deal or task owner can change the task");
+        }
+        if (!status.equals(task.status())) {
+            deals.taskStatus(id, taskId, status);
+            event(user, id, EventKind.TASK, null, task.title(), task.status(), status);
+        }
+    }
+
     public List<Option> taskAssignees(HubUserDetails user, Card card) {
         var candidates = new ArrayList<Option>();
         candidates.add(new Option(card.deal().ownerId(), card.deal().ownerName()));
         card.team().stream().filter(m -> m.id() != card.deal().ownerId()).forEach(candidates::add);
-        if (access.require(user).leading()) {
-            candidates.add(new Option(user.getId(), user.getFullName()));
-        }
+        deals.taskMembers(access.require(user)).stream()
+                .filter(m -> companies.scope(m.id()).map(Scope::leading).orElse(false))
+                .forEach(candidates::add);
+        candidates.add(new Option(user.getId(), user.getFullName()));
         return candidates.stream().distinct().toList();
     }
 
@@ -268,11 +316,12 @@ public class DealService {
         Deal d = lock(scope, id);
         ensureActive(d);
         boolean allowed = f.assignee() == d.ownerId() || deals.team(id).stream().anyMatch(m -> m.id() == f.assignee())
-                || scope.leading() && f.assignee() == user.getId();
+                || f.assignee() == user.getId()
+                || companies.scope(f.assignee()).filter(candidate -> candidate.leading() && candidate.team().equals(scope.team())).isPresent();
         if (!allowed) {
             throw new CrmRuleException("crm.deal.error.assignee");
         }
-        long task = deals.addTask(id, f.assignee(), clean(f.title()), clean(f.description()), f.dueOn());
+        long task = deals.addTask(id, f.assignee(), clean(f.title()), clean(f.description()), f.dueOn(), "BEFORE".equals(f.dueMode()) ? "BEFORE" : "ON_DAY");
         event(user, id, EventKind.TASK, null, f.title(), "", "");
         if (Boolean.TRUE.equals(f.next())) {
             deals.next(id, task);
@@ -400,7 +449,7 @@ public class DealService {
     }
 
     private void verifyRule(Deal d, Rule rule, Supplier<List<Proposal>> proposals) {
-        if (rule.needsNext() && d.nextTaskId() == null) {
+        if (rule.needsNext() && deals.tasks(d.id()).stream().noneMatch(Task::open)) {
             throw new CrmRuleException("crm.deal.error.needNext");
         }
         if (rule.requiredField().isEmpty()) {
@@ -444,6 +493,22 @@ public class DealService {
     private static Stage stage(List<Stage> stages, long id) {
         return stages.stream().filter(s -> s.id() == id).findFirst()
                 .orElseThrow(() -> new CrmRuleException("crm.deal.error.transition"));
+    }
+
+    @Transactional
+    public void setFlag(HubUserDetails user, long id, String flag) {
+        Scope scope = access.require(user);
+        if (!scope.leading()) {
+            throw new AccessDeniedException("CRM leader required");
+        }
+        if (!List.of("NONE", "YELLOW", "RED").contains(flag)) {
+            throw new IllegalArgumentException("Invalid flag");
+        }
+        Deal deal = lock(scope, id);
+        if (!flag.equals(deal.flag())) {
+            deals.setFlag(id, flag);
+            event(user, id, EventKind.UPDATED, null, "Флажок", deal.flag(), flag);
+        }
     }
 
     private Deal lock(Scope scope, long id) {

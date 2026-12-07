@@ -27,7 +27,7 @@ public final class DealData {
 
     public enum Sort { UPDATED, CREATED, AMOUNT }
 
-    public enum Work { TODAY, OVERDUE, UPCOMING }
+    public enum Work { ALL, TODAY, OVERDUE, UPCOMING }
 
     public record Pipeline(long id, String name, boolean published, long draftVersion) {
     }
@@ -46,7 +46,7 @@ public final class DealData {
                        String registrationStatus, LocalDate registrationUntil, BigDecimal amount, String currency, State state,
                        String outcome, String reason, LocalDate resumeOn, Long nextTaskId, long version,
                        LocalDateTime createdAt, String companyName, String siteName, String ownerName, String stageName,
-                       String nextTitle, LocalDate nextDue) {
+                       String nextTitle, LocalDate nextDue, String flag, String nextDueMode) {
         public String number() {
             return "CRM-" + id;
         }
@@ -60,7 +60,7 @@ public final class DealData {
     }
 
     public record Task(long id, long dealId, String title, String description, long assigneeId, String assigneeName,
-                       LocalDate dueOn, LocalDateTime doneAt, String dealName) {
+                       LocalDate dueOn, LocalDateTime doneAt, String dealName, String status, String dealFlag, String dueMode) {
         public boolean open() {
             return doneAt == null;
         }

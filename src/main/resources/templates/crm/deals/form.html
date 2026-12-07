@@ -6,7 +6,7 @@
     <p><a th:if="${existing == null}" th:href="@{${dealBack ?: '/crm/deals'}}" th:text="#{crm.backToDeals}"></a>
         <a th:if="${existing != null}" th:href="@{/crm/deals/{id}(id=${existing.id},back=${dealBack})}" th:text="${existing.name}"></a></p>
     <h1 th:text="${existing == null} ? #{crm.deal.new} : #{crm.deal.edit}"></h1>
-    <form class="block crm-form" id="crm-deal-form" method="post" th:object="${form}" th:action="@{${existing == null ? '/crm/deals' : '/crm/deals/' + existing.id + '/edit'}}">
+    <form class="block crm-form" id="crm-deal-form" th:attr="data-company-no-results=#{crm.form.noCompanies},data-company-choose=#{crm.form.chooseCompany}" method="post" th:object="${form}" th:action="@{${existing == null ? '/crm/deals' : '/crm/deals/' + existing.id + '/edit'}}">
         <p class="error" role="alert" th:if="${error != null}" th:text="#{${error}}"></p>
         <p class="error" role="alert" th:if="${#fields.hasAnyErrors()}" th:text="#{crm.error.fields}"></p>
         <input type="hidden" th:field="*{version}">
@@ -16,12 +16,14 @@
         <div class="field"><label class="crm-required" for="name" th:text="#{crm.deal.name}"></label><input type="text" th:field="*{name}" maxlength="200" required><p class="error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p></div>
         <div class="field-row">
             <div class="field">
-                <label for="deal-company-search" hidden th:text="#{crm.form.findCompany}"></label>
-                <input type="search" id="deal-company-search" hidden th:placeholder="#{crm.form.findCompany}" autocomplete="off">
-                <label class="crm-required" for="companyId" th:text="#{crm.deal.company}"></label><select th:field="*{companyId}" required>
-                <option value="" th:text="#{crm.form.chooseCompany}"></option><option th:each="c : ${companies}" th:value="${c.id}" th:text="${c.name}"></option>
-            </select><p class="error" th:if="${#fields.hasErrors('companyId')}" th:errors="*{companyId}"></p></div>
-            <div class="field"><label for="siteId" th:text="#{crm.deal.site}"></label><select th:field="*{siteId}">
+                <label class="crm-required" for="companyId" th:text="#{crm.deal.company}"></label>
+                <select th:field="*{companyId}" required>
+                    <option value="" th:text="#{crm.form.chooseCompany}"></option>
+                    <option th:each="c : ${companies}" th:value="${c.id}" th:text="${c.name}"></option>
+                </select>
+                <p class="error" th:if="${#fields.hasErrors('companyId')}" th:errors="*{companyId}"></p>
+            </div>
+            <div class="field" id="deal-site-field"><label for="siteId" th:text="#{crm.deal.site}"></label><select th:field="*{siteId}">
                 <option value="" th:text="#{crm.deal.noSite}"></option><option th:each="s : ${sites}" th:value="${s.id}" th:data-company="${s.companyId}" th:text="${s.name}"></option>
             </select><p class="error" th:if="${#fields.hasErrors('siteId')}" th:errors="*{siteId}"></p></div>
         </div>
@@ -41,7 +43,9 @@
         <div class="field-row">
             <div class="field"><label for="productClass" th:text="#{crm.deal.productClass}"></label><input type="text" th:field="*{productClass}" maxlength="120"><p class="error" th:if="${#fields.hasErrors('productClass')}" th:errors="*{productClass}"></p></div>
             <div class="field"><label for="specificationUrl" th:text="#{crm.deal.specification}"></label><input type="url" th:field="*{specificationUrl}" maxlength="500"><p class="error" th:if="${#fields.hasErrors('specificationUrl')}" th:errors="*{specificationUrl}"></p></div>
-            <div class="field"><label for="expectedDateSource" th:text="#{crm.deal.expectedDate}"></label><input type="text" th:field="*{expectedDateSource}" maxlength="200"><p class="error" th:if="${#fields.hasErrors('expectedDateSource')}" th:errors="*{expectedDateSource}"></p></div>
+            <div class="field"><label for="expectedDateSource" th:text="#{crm.deal.expectedDate}"></label><select th:field="*{expectedDateSource}" data-quarter-label="Квартал" data-year-label="Год" data-legacy-label="Сохраненное значение"><option value=""></option>
+                <option th:if="${form.expectedDateSource != null and !form.expectedDateSource.isBlank() and !quarters.contains(form.expectedDateSource)}" th:value="${form.expectedDateSource}" th:text="${form.expectedDateSource}"></option>
+                <option th:each="q : ${quarters}" th:value="${q}" th:text="${q}"></option></select><p class="error" th:if="${#fields.hasErrors('expectedDateSource')}" th:errors="*{expectedDateSource}"></p></div>
         </div>
         <div class="field-row">
             <div class="field"><label for="amount" th:text="#{crm.deal.amount}"></label><input type="number" step="0.01" min="0" th:field="*{amount}"><p class="error" th:if="${#fields.hasErrors('amount')}" th:errors="*{amount}"></p></div>

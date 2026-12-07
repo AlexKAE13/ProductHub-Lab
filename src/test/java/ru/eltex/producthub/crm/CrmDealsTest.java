@@ -199,8 +199,7 @@ class CrmDealsTest {
                 .andExpect(content().string(containsString("Отправить спецификацию")))
                 .andExpect(content().string(not(containsString("Уточнить перечень площадок"))));
         mvc.perform(get("/crm/deals/{id}", deal)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Уточнить перечень площадок")))
-                .andExpect(content().string(containsString("Выполнена")));
+                .andExpect(content().string(not(containsString("id=\"task-" + next + "\""))));
     }
 
     @Test
@@ -279,14 +278,14 @@ class CrmDealsTest {
         mvc.perform(get("/crm/deals").param("q", "DEMO-1042").param("board", "true").param("direction", "Wi-Fi"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(stringContainsInOrder("<h1>Сделки</h1>", "class=\"crm-section-nav\"",
-                        "aria-label=\"CRM\"", "class=\"crm-list-search\"", "value=\"DEMO-1042\"",
-                        "class=\"seg-row\" role=\"radiogroup\"", "data-seg-submit", "name=\"board\" value=\"true\" checked=\"checked\"",
-                        ">Канбан</span>", "class=\"crm-filter-chips\"", "Wi-Fi", "id=\"crm-board\"")));
+                        "aria-label=\"CRM\"", "class=\"seg-row\" role=\"radiogroup\"", "data-seg-submit",
+                        "name=\"board\" value=\"true\" checked=\"checked\"", ">Канбан</span>",
+                        "class=\"crm-list-search\"", "value=\"DEMO-1042\"", "class=\"crm-filter-chips\"", "Wi-Fi", "id=\"crm-board\"")));
         mvc.perform(get("/crm/deals/work").param("view", "OVERDUE"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(stringContainsInOrder("<h1>Рабочий список</h1>", "class=\"crm-section-nav\"",
+                .andExpect(content().string(stringContainsInOrder("<h1>Задачи</h1>", "class=\"crm-section-nav\"",
                         "class=\"crm-work-tools\"", "class=\"seg-row\" role=\"radiogroup\"", "data-seg-submit",
-                        "name=\"view\" value=\"OVERDUE\" checked=\"checked\"", ">Просрочено</span>", "Сделки, требующие внимания")));
+                        "name=\"view\" value=\"OVERDUE\" checked=\"checked\"", ">Просрочено</span>")));
     }
 
     @Test
@@ -345,6 +344,148 @@ class CrmDealsTest {
     private void publish(long pipeline) throws Exception {
         mvc.perform(post("/crm/pipelines/{id}/publish", pipeline).with(csrf()).param("revision", value(revision(pipeline))))
                 .andExpect(redirectedUrl("/crm/pipelines/" + pipeline));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void leaderCanSetAndClearFlags() throws Exception {
+        long deal = demo();
+        mvc.perform(post("/crm/deals/{id}/flag", deal).with(csrf()).param("flag", "RED"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals").param("board", "true"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("crm-flag-RED")));
+        mvc.perform(post("/crm/deals/{id}/flag", deal).with(csrf()).param("flag", "NONE"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void managerCannotSetFlag() throws Exception {
+        mvc.perform(post("/crm/deals/{id}/flag", demo()).with(csrf()).param("flag", "RED"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void taskBoardMovesAndArchivesTasks() throws Exception {
+        long deal = demo();
+        long task = key("select next_task_id from crm_deal where id = ?", deal);
+        mvc.perform(post("/crm/deals/{id}/tasks/{task}/status", deal, task).with(csrf()).param("status", "IN_PROGRESS"))
+                .andExpect(status().is3xxRedirection());
+        assertEquals("IN_PROGRESS", db.queryForObject("select status from crm_deal_task where id = ?", String.class, task));
+        mvc.perform(get("/crm/deals/work")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Уточнить перечень площадок")));
+        mvc.perform(post("/crm/deals/{id}/tasks/{task}/archive", deal, task).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertEquals(Boolean.TRUE, db.queryForObject("select archived from crm_deal_task where id = ?", Boolean.class, task));
+        assertNull(db.queryForObject("select next_task_id from crm_deal where id = ?", Long.class, deal));
+        mvc.perform(get("/crm/deals/work/archive")).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void archiveSearchGroupsByClosureDateAndDeadlineModeIsSaved() throws Exception {
+        long deal = demo();
+        mvc.perform(post("/crm/deals/{id}/tasks", deal).with(csrf())
+                .param("title", "Проверить срок").param("assignee", value(owner("sales")))
+                .param("dueOn", "2027-01-02").param("dueMode", "BEFORE"))
+                .andExpect(status().is3xxRedirection());
+        long task = key("select id from crm_deal_task where title = 'Проверить срок'");
+        assertEquals("BEFORE", db.queryForObject("select due_mode from crm_deal_task where id = ?", String.class, task));
+        mvc.perform(get("/crm/deals/work")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Проверить срок")))
+                .andExpect(content().string(containsString("До")));
+        db.update("update crm_deal_task set status = 'DONE', done_at = TIMESTAMP '2026-12-05 13:15:00' where id = ?", task);
+        mvc.perform(post("/crm/deals/{id}/tasks/{task}/archive", deal, task).with(csrf())).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals/work/archive").param("q", "ПРОВЕРИТЬ"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("05.12.2026")))
+                .andExpect(content().string(containsString("Проверить срок")));
+        mvc.perform(get("/crm/deals/work/archive").param("q", "Несуществующая задача"))
+                .andExpect(status().isOk()).andExpect(content().string(not(containsString("Проверить срок"))));
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void dealCanBeCreatedWithoutSiteAndRejectsAnotherCompanySite() throws Exception {
+        long company = key("select company_id from crm_deal where legacy_number = 'DEMO-1042'");
+        long otherCompany = key("select company_id from crm_deal where legacy_number = 'DEMO-1043'");
+        db.update("insert into crm_site (company_id, kind, name, city, address) values (?, 'BRANCH', 'Чужой филиал', '', '')", otherCompany);
+        long otherSite = key("select min(s.id) from crm_site s where s.company_id = ?", otherCompany);
+        mvc.perform(post("/crm/deals").with(csrf()).param("name", "Без филиала")
+                        .param("pipelineId", value(pipeline())).param("companyId", value(company))
+                        .param("ownerId", value(owner("sales"))).param("direction", "Wi-Fi"))
+                .andExpect(status().is3xxRedirection());
+        long deal = key("select id from crm_deal where name = 'Без филиала'");
+        assertNull(db.queryForObject("select site_id from crm_deal where id = ?", Long.class, deal));
+        mvc.perform(post("/crm/deals").with(csrf()).param("name", "Чужой филиал")
+                        .param("pipelineId", value(pipeline())).param("companyId", value(company))
+                        .param("siteId", value(otherSite)).param("ownerId", value(owner("sales"))).param("direction", "Wi-Fi"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Выберите площадку из карточки этой компании")));
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void dealWithManyTasksUsesEarliestOpenTaskAndShowsBoardStatus() throws Exception {
+        long deal = demo();
+        long original = key("select next_task_id from crm_deal where id = ?", deal);
+        for (int i = 0; i < 24; i++) {
+            mvc.perform(post("/crm/deals/{id}/tasks", deal).with(csrf())
+                            .param("title", "Задача " + i).param("assignee", value(owner("sales")))
+                            .param("dueOn", service.today().plusDays(i + 1).toString()))
+                    .andExpect(status().is3xxRedirection());
+        }
+        long task = key("select id from crm_deal_task where deal_id = ? and title = 'Задача 0'", deal);
+        mvc.perform(post("/crm/deals/{id}/tasks/{task}/status", deal, task).with(csrf()).param("status", "IN_PROGRESS"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals/{id}", deal)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Задача 23")))
+                .andExpect(content().string(containsString("В работе")))
+                .andExpect(content().string(not(containsString("Следующий шаг"))));
+        mvc.perform(post("/crm/deals/{id}/tasks/{task}/complete", deal, original).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals").param("board", "true")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Задача 0")));
+    }
+
+    @Test
+    @WithUserDetails("sales")
+    void dealFormPreservesOldScheduleAndOffersQuarters() throws Exception {
+        long deal = demo();
+        db.update("update crm_deal set expected_date_source = ? where id = ?", "Весна 2028", deal);
+        mvc.perform(get("/crm/deals/{id}/edit", deal)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Весна 2028")))
+                .andExpect(content().string(containsString("Q ")));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void taskFlagReflectsDealFlag() throws Exception {
+        long deal = demo();
+        mvc.perform(post("/crm/deals/{id}/flag", deal).with(csrf()).param("flag", "YELLOW"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals/work")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("crm-flag-YELLOW")));
+        mvc.perform(post("/crm/deals/{id}/flag", deal).with(csrf()).param("flag", "NONE"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals/work")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("crm-flag-YELLOW"))));
+    }
+
+    @Test
+    @WithUserDetails("head")
+    void completedTasksOnlyAppearInAllDateView() throws Exception {
+        long deal = demo();
+        long task = key("select next_task_id from crm_deal where id = ?", deal);
+        db.update("update crm_deal_task set due_on = ? where id = ?", service.today().minusDays(3), task);
+        mvc.perform(post("/crm/deals/{id}/tasks/{task}/complete", deal, task).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/crm/deals/work").param("view", "ALL"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("id=\"task-" + task + "\"")));
+        mvc.perform(get("/crm/deals/work").param("view", "OVERDUE"))
+                .andExpect(status().isOk()).andExpect(content().string(not(containsString("id=\"task-" + task + "\""))));
+        db.update("update crm_deal_task set due_on = ? where id = ?", service.today().plusDays(3), task);
+        mvc.perform(get("/crm/deals/work").param("view", "UPCOMING"))
+                .andExpect(status().isOk()).andExpect(content().string(not(containsString("id=\"task-" + task + "\""))));
     }
 
     private List<Long> stages(long pipeline) {

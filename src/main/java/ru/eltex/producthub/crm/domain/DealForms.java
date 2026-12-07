@@ -44,7 +44,7 @@ public final class DealForms {
     }
 
     public record TaskForm(@NotBlank @Size(max = 180) String title, @Size(max = 1200) String description,
-                           @Positive @NotNull Long assignee, @NotNull LocalDate dueOn, Boolean next) {
+                           @Positive @NotNull Long assignee, @NotNull LocalDate dueOn, Boolean next, @Pattern(regexp = "BEFORE|ON_DAY") String dueMode) {
     }
 
     public record PartyForm(@NotBlank @Size(max = 200) String name, @NotNull PartyKind kind,

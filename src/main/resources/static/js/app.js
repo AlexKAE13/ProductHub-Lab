@@ -28,8 +28,14 @@ document.addEventListener('click', function (e) {
 // Сегмент с data-seg-submit применяет выбор через обычную форму.
 document.addEventListener('change', function (event) {
     var radio = event.target;
-    if (radio.matches('.seg-row[data-seg-submit] input[type="radio"]:checked') && radio.form) {
-        radio.form.requestSubmit();
+    if (!radio.matches('input[type="radio"]:checked') || !radio.form) { return; }
+    var segment = radio.closest('.seg-row[data-seg-submit]');
+    if (!segment) { return; }
+    var form = radio.form;
+    if (segment.afterSegmentMotion) {
+        segment.afterSegmentMotion(function () { if (form.isConnected) { form.requestSubmit(); } });
+    } else {
+        form.requestSubmit();
     }
 });
 

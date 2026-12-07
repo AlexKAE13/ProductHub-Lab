@@ -950,3 +950,36 @@ html[data-theme="dark"] .prio-flag.prio-LOW { color: #5b97ee; } html[data-theme=
 }
 .crm-content :is(input, select, textarea) { box-shadow: none; }
 .crm-content .crm-table-scroll .table { background: var(--crm-surface); box-shadow: none; }
+/* Компактная кнопка поиска не наследует позиционирование подсказки поля. */
+.hub-search .hub-search-toggle kbd { position: static; transform: none; border: 0; background: none; }
+.searchbar .hub-search.is-compact { flex: 0 0 auto; }
+.searchbar .hub-search.is-compact.is-open { flex: 0 1 380px; }
+.list-filter-panel { background: #fff; }
+html[data-theme="dark"] .list-filter-panel { background: #25272c; }
+.task-card .task-archive-button { border: 0; background: transparent; box-shadow: none; }
+.task-card .task-archive-button:hover, .task-card .task-archive-button:focus-visible { background: var(--field); }
+
+/* Палитра колонок CRM для темной темы. */
+html[data-theme="dark"] .crm-board .crm-stage-0 { --crm-stage-bg: #343c46; }
+html[data-theme="dark"] .crm-board .crm-stage-1 { --crm-stage-bg: #303e56; }
+html[data-theme="dark"] .crm-board .crm-stage-2 { --crm-stage-bg: #29444b; }
+html[data-theme="dark"] .crm-board .crm-stage-3 { --crm-stage-bg: #4a3e2c; }
+html[data-theme="dark"] .crm-board .crm-stage-4 { --crm-stage-bg: #2b4338; }
+html[data-theme="dark"] .crm-board .crm-stage-5 { --crm-stage-bg: #305340; }
+html[data-theme="dark"] .crm-board .column-head .count { color: var(--text); background: rgba(0, 0, 0, 0.23); }
+html[data-theme="dark"] .crm-task-board .column[class*="col-"] .column-head {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--col-c) 35%, #15171c), color-mix(in srgb, var(--col-c) 47%, #15171c));
+}
+html[data-theme="dark"] .crm-task-board .column[class*="col-"] .column-head .count {
+    color: #fff;
+    background: rgba(0, 0, 0, 0.28);
+}
+html[data-theme="dark"] .crm-content .crm-flag-YELLOW { color: #ffd166; }
+html[data-theme="dark"] .crm-content .crm-flag-RED { color: #ff7a7a; }
+html[data-theme="dark"] .crm-content :is(.field > label, .filters > label:not(.check)) {
+    color: var(--text-2);
+}
+html[data-theme="dark"] .crm-content :is(input, textarea)::placeholder {
+    color: var(--text-2);
+    opacity: 1;
+}

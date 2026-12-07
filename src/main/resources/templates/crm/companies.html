@@ -29,10 +29,10 @@
             <input type="hidden" name="channel" th:if="${!filter.channel.isEmpty()}" th:value="${filter.channel}">
             <input type="hidden" name="owner" th:if="${filter.owner != null}" th:value="${filter.owner}">
             <input type="hidden" name="descending" th:if="${descending}" value="true">
-            <button type="button" class="btn" id="crm-company-filters-toggle" hidden
+            <button type="button" class="btn hub-icon-button" id="crm-company-filters-toggle" hidden
                     aria-controls="crm-company-filters" aria-expanded="false"
                     th:aria-label="${active > 0} ? #{crm.filters.active(${active})} : #{crm.filters}">
-                <span th:text="#{crm.filters}"></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16l-6.5 7.5v5L10.5 19v-6.5z"/></svg>
                 <span class="badge" th:if="${active > 0}" th:text="${active}" aria-hidden="true"></span>
             </button>
             <noscript><button class="btn" type="submit" th:text="#{crm.search}"></button></noscript>

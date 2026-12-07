@@ -40,12 +40,14 @@ public class DealRepository {
 
     private static final String COLUMNS = """
             d.*, c.name company_name, s.name site_name, u.full_name owner_name, st.name stage_name,
-            nt.title next_title, nt.due_on next_due
+            nt.title next_title, nt.due_on next_due, nt.due_mode next_due_mode
             """;
     private static final String SOURCE = " from crm_deal d join crm_company c on c.id = d.company_id ";
     private static final String DISPLAY = SOURCE + """
             join app_user u on u.id = d.owner_id join crm_stage st on st.id = d.stage_id
-            left join crm_site s on s.id = d.site_id left join crm_deal_task nt on nt.id = d.next_task_id
+            left join crm_site s on s.id = d.site_id left join crm_deal_task nt on nt.id = (
+                select tx.id from crm_deal_task tx where tx.deal_id = d.id and tx.done_at is null and tx.archived = false
+                order by tx.due_on, tx.id limit 1)
             """;
     private static final String VISIBLE = """
             where c.team_code = :team and c.deleted = false and d.deleted = false
@@ -54,7 +56,7 @@ public class DealRepository {
             """;
     private static final String TASK_COLUMNS = """
             t.id, t.deal_id, t.title, t.description, t.assignee_id, a.full_name assignee_name,
-            t.due_on, t.done_at, d.name deal_name
+            t.due_on, t.done_at, d.name deal_name, t.status, d.flag deal_flag, t.due_mode
             """;
 
     private final JdbcClient db;
@@ -122,7 +124,7 @@ public class DealRepository {
             args.put("registrationThrough", f.registrationThrough());
         }
         if (Boolean.TRUE.equals(f.noNext())) {
-            where.append(" and d.state = 'ACTIVE' and d.next_task_id is null");
+            where.append(" and d.state = 'ACTIVE' and not exists (select 1 from crm_deal_task tx where tx.deal_id = d.id and tx.done_at is null and tx.archived = false)");
         }
         if (Boolean.TRUE.equals(f.resumeDue())) {
             where.append(" and d.state = 'PAUSED' and d.resume_on <= :today");
@@ -133,7 +135,7 @@ public class DealRepository {
             case CREATED -> "d.created_at desc, d.id desc";
             case AMOUNT -> "d.currency, d.amount desc nulls last, d.id desc";
         };
-        return new Search(where.toString(), args, order);
+        return new Search(where.toString(), args, "case d.flag when 'RED' then 0 when 'YELLOW' then 1 else 2 end, " + order);
     }
 
     private Optional<Long> exactNumber(Scope scope, String q) {
@@ -266,12 +268,13 @@ public class DealRepository {
     public List<Task> tasks(long deal) {
         return db.sql("select " + TASK_COLUMNS + """
                         from crm_deal_task t join crm_deal d on d.id = t.deal_id join app_user a on a.id = t.assignee_id
-                        where t.deal_id = :deal order by t.done_at nulls first, t.due_on, t.id
+                        where t.deal_id = :deal and t.archived = false order by t.done_at nulls first, t.due_on, t.id
                         """).param("deal", deal).query(Task.class).list();
     }
 
     public List<Task> work(Scope scope, Work mode, LocalDate today) {
         String date = switch (mode) {
+            case ALL -> null;
             case TODAY -> " = ";
             case UPCOMING -> " > ";
             case OVERDUE -> " < ";
@@ -279,9 +282,17 @@ public class DealRepository {
         return db.sql("select " + TASK_COLUMNS + SOURCE
                         + " join crm_deal_task t on t.deal_id = d.id join app_user a on a.id = t.assignee_id "
                         + VISIBLE
-                        + " and d.state = 'ACTIVE' and t.done_at is null and (:lead = true or t.assignee_id = :viewer)"
-                        + " and t.due_on" + date + ":today order by t.due_on, t.id limit 100")
-                .params(visibility(scope)).param("today", today).query(Task.class).list();
+                        + " and d.state = 'ACTIVE' and t.archived = false and (:lead = true or t.assignee_id = :viewer)"
+                        + (date == null ? "" : " and t.done_at is null and t.due_on" + date + ":today") + " order by t.due_on, t.id")
+                .params(visibility(scope)).params(date == null ? Map.of() : Map.of("today", today)).query(Task.class).list();
+    }
+
+    public List<Task> archivedTasks(Scope scope) {
+        return db.sql("select " + TASK_COLUMNS + SOURCE
+                + " join crm_deal_task t on t.deal_id = d.id join app_user a on a.id = t.assignee_id "
+                + VISIBLE + " and t.archived = true and (:lead = true or t.assignee_id = :viewer)"
+                + " order by t.done_at desc nulls last, t.id desc")
+                .params(visibility(scope)).query(Task.class).list();
     }
 
     public List<Event> events(long deal, EventKind kind) {
@@ -348,8 +359,12 @@ public class DealRepository {
     }
 
     public long addTask(long id, long user, String title, String description, LocalDate due) {
-        return insert("insert into crm_deal_task (deal_id, assignee_id, title, description, due_on) values (?, ?, ?, ?, ?)",
-                id, user, title, description, due);
+        return addTask(id, user, title, description, due, "ON_DAY");
+    }
+
+    public long addTask(long id, long user, String title, String description, LocalDate due, String dueMode) {
+        return insert("insert into crm_deal_task (deal_id, assignee_id, title, description, due_on, due_mode) values (?, ?, ?, ?, ?, ?)",
+                id, user, title, description, due, dueMode);
     }
 
     public Optional<Task> task(long deal, long task) {
@@ -359,12 +374,37 @@ public class DealRepository {
                         """).param("deal", deal).param("task", task).query(Task.class).optional();
     }
 
+    public List<Option> taskMembers(Scope scope) {
+        return db.sql("""
+                select u.id, u.full_name as name from crm_member m join app_user u on u.id = m.user_id
+                where m.team_code = :team and u.active = true order by u.full_name, u.id
+                """).param("team", scope.team()).query(Option.class).list();
+    }
+
+    public List<Option> taskDeals(Scope scope) {
+        return db.sql("select d.id, d.name from crm_deal d join crm_company c on c.id = d.company_id "
+                        + VISIBLE + " and d.state = 'ACTIVE' order by lower(d.name), d.id")
+                .params(visibility(scope)).query(Option.class).list();
+    }
+
+    public void archiveTask(long deal, long task) {
+        sql.update("update crm_deal_task set archived = true where deal_id = ? and id = ?", deal, task);
+    }
+
+    public void taskStatus(long deal, long task, String status) {
+        sql.update("update crm_deal_task set status = ?, done_at = null where deal_id = ? and id = ?", status, deal, task);
+    }
+
     public void complete(long deal, long task) {
-        sql.update("update crm_deal_task set done_at = current_timestamp where deal_id = ? and id = ?", deal, task);
+        sql.update("update crm_deal_task set status = 'DONE', done_at = current_timestamp where deal_id = ? and id = ?", deal, task);
     }
 
     public void next(long deal, Long task) {
         sql.update("update crm_deal set next_task_id = ?, version = version + 1, updated_at = current_timestamp where id = ?", task, deal);
+    }
+
+    public void setFlag(long id, String flag) {
+        sql.update("update crm_deal set flag = ?, version = version + 1, updated_at = current_timestamp where id = ?", flag, id);
     }
 
     public void event(long id, EventKind kind, String author, LocalDate day, String details, String before, String after) {
