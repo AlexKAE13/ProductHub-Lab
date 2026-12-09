@@ -238,8 +238,8 @@ class CrmDealsTest {
                 insert into crm_deal (company_id, pipeline_id, stage_id, owner_id, name, direction, state, outcome)
                 select d.company_id, d.pipeline_id, d.stage_id, d.owner_id, concat('Архивная сделка ', r.n),
                     d.direction, 'CLOSED', 'WON'
-                from crm_deal d cross join system_range(1, 200000) r(n) where d.id = ?
-                """, first);
+                from crm_deal d cross join (%s) r where d.id = ?
+                """.formatted(numbers(200000)), first);
         var result = mvc.perform(get("/crm/deals").param("state", "CLOSED").param("page", "199"))
                 .andExpect(status().isOk()).andReturn();
         var page = (Page<?>) result.getModelAndView().getModel().get("page");
@@ -325,8 +325,8 @@ class CrmDealsTest {
                 insert into crm_deal (company_id, pipeline_id, stage_id, owner_id, name, direction, state)
                 select d.company_id, d.pipeline_id, d.stage_id, d.owner_id,
                     concat('Длинное название для проверки канбана ', r.n), d.direction, 'ACTIVE'
-                from crm_deal d cross join system_range(1, 30) r(n) where d.id = ?
-                """, deal);
+                from crm_deal d cross join (%s) r where d.id = ?
+                """.formatted(numbers(30)), deal);
         mvc.perform(get("/crm/deals").param("board", "true").param("direction", "Wi-Fi"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("class=\"count\">31")))
@@ -518,5 +518,10 @@ class CrmDealsTest {
 
     private static String value(long number) {
         return Long.toString(number);
+    }
+
+    /** Ряд чисел 1..count одним SQL, который работает и в H2, и в PostgreSQL (system_range есть только в H2). */
+    private static String numbers(int count) {
+        return "with recursive r(n) as (select 1 union all select n + 1 from r where n < " + count + ") select n from r";
     }
 }
