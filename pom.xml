@@ -67,6 +67,11 @@
             <artifactId>poi-ooxml</artifactId>
             <version>5.5.1</version>
         </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+        </dependency>
         <!-- Полнотекстовый поиск (SPEC.md 5.10): Lucene напрямую, морфология RU и EN из analysis-common -->
         <dependency>
             <groupId>org.apache.lucene</groupId>

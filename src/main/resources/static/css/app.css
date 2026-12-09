@@ -1329,3 +1329,67 @@ td .inline .link-btn.danger { margin-left: 12px; }
 .crm-archive-day summary { cursor: pointer; }
 .crm-archive-item { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
 .crm-archive-item > * { flex: 1 1 180px; }
+
+/* Personal equipment configurator */
+#cfg [hidden] { display: none !important; }
+#cfg { min-width: 0; }
+#cfg h2, #cfg h3 { margin: 14px 0 8px; }
+.cfg-counts, .cfg-modes, .cfg-meta, .cfg-fit { display: grid; gap: 14px; }
+.cfg-counts { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; }
+.cfg-counts > div, .cfg-modes > section, .cfg-panel, .cfg-results { border: 1px solid var(--line); background: var(--bg); border-radius: var(--radius); padding: 14px; min-width: 0; }
+.cfg-counts dt, .cfg-field small, #cfg-preview { color: var(--muted); }
+.cfg-counts dd { font-size: 1.8rem; font-weight: 650; margin: 4px 0 0; }
+.cfg-modes, .cfg-meta { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.cfg-modes { margin-top: 20px; }
+#cfg .cfg-modes h2 { margin-top: 0; }
+.cfg-modes p { margin-bottom: 0; }
+.cfg-fit { grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.65fr); align-items: start; }
+.cfg-panel { position: sticky; top: 10px; }
+#cfg-filters { max-height: 52vh; overflow-y: auto; overflow-wrap: anywhere; }
+.cfg-controls, .cfg-actions, .cfg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cfg-controls { margin: 12px 0; }
+#cfg input:not([type=radio]):not([type=checkbox]), #cfg select { min-width: 0; max-width: 100%; }
+#cfg select { text-overflow: ellipsis; }
+.cfg-meta label, .cfg-field label:not(.cfg-inline) { display: grid; gap: 3px; }
+.cfg-field, .cfg-item { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.cfg-field > strong { display: block; margin-bottom: 4px; }
+.cfg-item p { margin: 4px 0; }
+.cfg-inline { display: inline-flex; gap: 5px; align-items: center; margin-right: 8px; }
+.cfg-row { margin: 4px 0; }
+.cfg-row input { flex: 1 1 75px; width: 7em; }
+#cfg summary { padding: 5px 0; cursor: pointer; }
+#cfg .cfg-footer { padding-top: 8px; border-top: 1px solid var(--line); background: var(--bg); }
+#cfg dialog { width: min(760px, 94vw); max-height: 90vh; overflow: auto; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+#cfg dialog::backdrop { background: rgb(0 0 0 / 35%); }
+#cfg dialog .cfg-footer { position: sticky; bottom: -1em; padding: 10px 0; }
+#cfg [role=alert], .cfg-invalid { color: var(--danger); }
+#cfg-back { display: inline-block; margin-bottom: 8px; }
+@media (max-width: 850px) {
+    .cfg-fit, .cfg-modes { grid-template-columns: minmax(0,1fr); }
+    .cfg-panel { position: static; }
+    #cfg-filters { max-height: 38vh; }
+    #cfg .seg-row { max-width: 100%; overflow-x: auto; }
+}
+@media (max-width: 550px) {
+    .cfg-meta { grid-template-columns: minmax(0,1fr); }
+    .cfg-counts { gap: 5px; }
+    .cfg-counts > div { padding: 8px; }
+}
+
+.cfg-compare-pick { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.cfg-compare-pick > section { border: 1px solid var(--line); padding: 12px; border-radius: var(--radius); min-width: 0; }
+#cfg-choices { max-height: 16rem; overflow: auto; }
+.cfg-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
+#cfg-matrix { overflow: auto; max-height: 65vh; max-width: 100%; isolation: isolate; border: 1px solid var(--line); }
+.cfg-matrix-table { width: 100%; border-spacing: 0; table-layout: auto; }
+.cfg-matrix-table :is(th,td) { min-width: 10rem; max-width: 19rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 7px 10px; white-space: pre-line; overflow-wrap: anywhere; text-align: left; vertical-align: top; }
+.cfg-matrix-table thead th { position: sticky; top: 0; z-index: 2; background: var(--bg-soft); }
+.cfg-matrix-table th[scope=row], .cfg-matrix-table thead th:first-child { position: sticky; left: 0; background: var(--bg); width: 12rem; }
+.cfg-matrix-table thead th:first-child { z-index: 3; }
+.cfg-matrix-table th[scope=rowgroup] { background: var(--bg-soft); }
+.cfg-matrix-table small { display: block; color: var(--muted); font-weight: normal; }
+@media (max-width: 720px) { .cfg-compare-pick { grid-template-columns: minmax(0,1fr); } .cfg-matrix-table th[scope=row], .cfg-matrix-table thead th:first-child { min-width: 8rem; } }
+
+#cfg-import-details { max-height: 36vh; overflow: auto; overflow-wrap: anywhere; padding-inline-start: 1.5rem; }
+#cfg-import-details li { margin-block: .4rem; }
+#cfg-import-result:not(:empty) { margin-block: .75rem; }

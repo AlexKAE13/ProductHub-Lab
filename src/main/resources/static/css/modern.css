@@ -983,3 +983,9 @@ html[data-theme="dark"] .crm-content :is(input, textarea)::placeholder {
     color: var(--text-2);
     opacity: 1;
 }
+
+#cfg .cfg-counts > div, #cfg .cfg-modes > section, #cfg .cfg-panel, #cfg .cfg-results { background: var(--surface); border-color: var(--hair); }
+#cfg dialog, #cfg .cfg-footer { background: var(--surface-solid); }
+#cfg .cfg-compare-pick > section { background: var(--surface); border-color: var(--hair); }
+#cfg .cfg-matrix-table :is(th,td) { border-color: var(--hair); }
+#cfg .cfg-matrix-table th { background: var(--surface-solid); }

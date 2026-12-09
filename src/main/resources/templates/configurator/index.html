@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{cfg.title}"></title></head>
+<body>
+<main id="cfg" class="content wide" th:attr="data-owner=${catalogOwner}">
+    <div class="page-head"><h1 th:text="#{cfg.title}"></h1></div>
+    <p id="cfg-error" role="alert" hidden></p>
+    <a id="cfg-back" href="#home" hidden th:text="#{cfg.home}"></a>
+    <section data-view-name="home">
+        <h2 th:text="#{cfg.catalog}"></h2>
+        <dl class="cfg-counts">
+            <div><dt th:text="#{cfg.total}"></dt><dd data-count="total">…</dd></div>
+            <div><dt th:text="#{cfg.ours}"></dt><dd data-count="ours">…</dd></div>
+            <div><dt th:text="#{cfg.others}"></dt><dd data-count="others">…</dd></div>
+        </dl>
+        <p class="muted" th:text="#{cfg.personal}"></p>
+        <div class="cfg-actions">
+            <button type="button" class="btn primary" data-new th:text="#{cfg.add}"></button>
+            <a class="btn" href="#catalog" th:text="#{cfg.toCatalog}"></a>
+        </div>
+        <div class="cfg-modes">
+            <section><h2><a href="#fit" th:text="#{cfg.fit}"></a></h2><p th:text="#{cfg.fitHint}"></p></section>
+            <section><h2><a href="#compare" th:text="#{cfg.compare}"></a></h2><p class="muted" th:text="#{cfg.compareHint}"></p></section>
+        </div>
+    </section>
+    <section data-view-name="catalog" hidden>
+        <div class="page-head"><h2 th:text="#{cfg.catalog}"></h2>
+            <div class="cfg-actions"><button type="button" class="btn" id="cfg-import-open" th:text="#{cfg.imp.title}"></button>
+            <button class="btn" id="cfg-backup" th:text="#{cfg.backup}"></button>
+            <button class="btn primary" data-new th:text="#{cfg.add}"></button></div></div>
+        <div class="cfg-controls">
+            <input id="cfg-find" type="search" th:aria-label="#{cfg.findModel}" th:placeholder="#{cfg.findModel}">
+            <select id="cfg-cat-profile" th:aria-label="#{cfg.profile}"></select>
+        </div>
+        <div role="status" id="cfg-import-result"></div>
+        <div id="cfg-models"></div>
+    </section>
+    <section data-view-name="fit" hidden>
+        <h2 th:text="#{cfg.fit}"></h2>
+        <div class="cfg-controls">
+            <div th:replace="~{components/segmented-switch :: group(#{cfg.profile}, false, ~{::profileOptions})}">
+                <th:block th:fragment="profileOptions">
+                    <th:block th:each="p : ${ {'mes','ap','bw','olt','ont','esr'} }">
+                        <th:block th:replace="~{components/segmented-switch :: option('cfgSeg', ${p}, ${p == 'mes'}, ${configuratorLabels['short.' + p]})}"></th:block>
+                    </th:block>
+                </th:block>
+            </div>
+            <label><span th:text="#{cfg.allProfiles}"></span> <select id="cfg-profile"></select></label>
+        </div>
+        <div class="cfg-fit">
+            <section class="cfg-panel">
+                <h3 th:text="#{cfg.filters}"></h3>
+                <input id="cfg-filter-search" type="search" th:aria-label="#{cfg.findFilter}" th:placeholder="#{cfg.findFilter}">
+                <div id="cfg-filters"></div>
+                <div class="cfg-footer">
+                    <div class="cfg-actions"><button class="btn primary" id="cfg-apply"></button>
+                    <button class="btn" id="cfg-reset" th:text="#{cfg.reset}"></button></div>
+                    <small id="cfg-preview" aria-live="polite"></small>
+                </div>
+            </section>
+            <section class="cfg-results"><h3 th:text="#{cfg.criteria}"></h3><div id="cfg-chips"></div><div id="cfg-results"></div></section>
+        </div>
+    </section>
+    <section data-view-name="compare" hidden th:attr="data-export-url=@{/configurator/export/}">
+        <div class="page-head"><h2 th:text="#{cfg.compare}"></h2><button class="btn" id="cfg-compare-new" th:text="#{cfg.add}"></button></div>
+        <div class="cfg-controls">
+            <div th:replace="~{components/segmented-switch :: group(#{cfg.profile}, false, ~{::compareProfileOptions})}">
+                <th:block th:fragment="compareProfileOptions">
+                    <th:block th:each="p : ${ {'mes','ap','bw','olt','ont','esr'} }">
+                        <th:block th:replace="~{components/segmented-switch :: option('cfgCompareSeg', ${p}, ${p == 'mes'}, ${configuratorLabels['short.' + p]})}"></th:block>
+                    </th:block>
+                </th:block>
+            </div>
+            <label><span th:text="#{cfg.allProfiles}"></span> <select id="cfg-compare-profile"></select></label>
+        </div>
+        <div class="cfg-compare-pick">
+            <section><h3 th:text="#{cfg.candidates}"></h3>
+                <div class="cfg-controls"><input type="search" id="cfg-compare-find" th:aria-label="#{cfg.findModel}" th:placeholder="#{cfg.findModel}">
+                <select id="cfg-maker" th:aria-label="#{cfg.common.vendor}"></select></div>
+                <div id="cfg-choices"></div>
+            </section>
+            <section><h3 id="cfg-selected-title"></h3><div id="cfg-selected"></div></section>
+        </div>
+        <div class="cfg-controls"><label class="cfg-inline"><input type="checkbox" checked id="cfg-diff"><span th:text="#{cfg.diff}"></span></label>
+            <button type="button" class="btn" id="cfg-export" aria-expanded="false" aria-controls="cfg-formats" disabled>
+                <span aria-hidden="true">↓</span> <span th:text="#{cfg.export}"></span></button>
+            <div class="cfg-actions" id="cfg-formats" hidden>
+                <button class="btn" type="button" data-format="xlsx" th:text="#{cfg.xlsx}"></button>
+                <button class="btn" type="button" data-format="pdf" th:text="#{cfg.pdf}"></button>
+            </div>
+        </div>
+        <p id="cfg-matrix-hint" aria-live="polite"></p><p id="cfg-export-error" role="alert" hidden></p>
+        <div id="cfg-matrix" tabindex="0" role="region" th:aria-label="#{cfg.compare}"></div>
+    </section>
+    <dialog id="cfg-import-dialog" aria-labelledby="cfg-import-title">
+        <h2 id="cfg-import-title" th:text="#{cfg.imp.title}"></h2>
+        <p th:text="#{cfg.imp.hint}"></p>
+        <label><span th:text="#{cfg.imp.file}"></span> <input type="file" id="cfg-import-file" accept=".json,application/json"></label>
+        <p id="cfg-import-summary" role="status"></p><p id="cfg-import-error" role="alert" hidden></p>
+        <ul id="cfg-import-details"></ul>
+        <div class="cfg-footer cfg-actions">
+            <button type="button" class="btn primary" id="cfg-import-apply" disabled th:text="#{cfg.imp.apply}"></button>
+            <button type="button" class="btn" id="cfg-import-close" th:text="#{cfg.cancel}"></button>
+        </div>
+    </dialog>
+    <dialog id="cfg-editor" aria-labelledby="cfg-editor-title">
+        <form id="cfg-form">
+            <div class="page-head"><h2 id="cfg-editor-title"></h2><button class="btn" type="button" data-close th:text="#{cfg.cancel}"></button></div>
+            <p id="cfg-form-error" role="alert" hidden></p>
+            <div class="cfg-meta">
+                <label><span th:text="#{cfg.profile}"></span><select name="profile"></select></label>
+                <label id="cfg-subtype-label" hidden><span th:text="#{cfg.subtype}"></span><select name="subtype"></select></label>
+                <label><span th:text="#{cfg.origin}"></span><select name="origin"><option value="eltex" th:text="#{cfg.eltex}"></option><option value="competitor" th:text="#{cfg.competitor}"></option></select></label>
+                <label><span th:text="#{cfg.common.vendor}"></span><input name="vendor" required maxlength="160"></label>
+                <label><span th:text="#{cfg.common.model}"></span><input name="model" required maxlength="160"></label>
+                <label><span th:text="#{cfg.common.part_number}"></span><input name="part" maxlength="160"></label>
+                <label><span th:text="#{cfg.common.hw_revision}"></span><input name="revision" maxlength="160"></label>
+                <label><span th:text="#{cfg.alias}"></span><input name="aliases" maxlength="240"></label>
+                <label><span th:text="#{cfg.source}"></span><input name="source" type="url" maxlength="2048"></label>
+            </div>
+            <h3 th:text="#{cfg.facts}"></h3><p class="muted" th:text="#{cfg.editInfo}"></p>
+            <div class="cfg-controls"><input id="cfg-field-search" type="search" th:placeholder="#{cfg.findFilter}" th:aria-label="#{cfg.findFilter}">
+                <select id="cfg-add-field" th:aria-label="#{cfg.addField}"></select></div>
+            <div id="cfg-fields"></div>
+            <div class="cfg-footer cfg-actions"><button type="submit" class="btn primary" th:text="#{cfg.save}"></button>
+                <button class="btn" type="button" data-close th:text="#{cfg.cancel}"></button></div>
+        </form>
+    </dialog>
+    <script type="application/json" id="cfg-labels" th:inline="javascript">[[${configuratorLabels}]]</script>
+    <script type="importmap" th:inline="javascript">
+    {"imports": {
+        "./js/configurator/dictionary.js": [[@{/js/configurator/dictionary.js}]],
+        "./js/configurator/selection.js": [[@{/js/configurator/selection.js}]],
+        "./js/configurator/ui.js": [[@{/js/configurator/ui.js}]],
+        "./js/configurator/catalog-file.js": [[@{/js/configurator/catalog-file.js}]],
+        "./js/configurator/import.js": [[@{/js/configurator/import.js}]],
+        "./js/configurator/store.js": [[@{/js/configurator/store.js}]],
+        "./js/configurator/matrix.js": [[@{/js/configurator/matrix.js}]],
+        "./js/configurator/compare.js": [[@{/js/configurator/compare.js}]],
+        "./js/configurator/editor.js": [[@{/js/configurator/editor.js}]],
+        "./js/configurator/fit.js": [[@{/js/configurator/fit.js}]]
+    }}
+    </script>
+    <script type="module" th:src="@{/js/configurator/app.js}"></script>
+</main></body></html>
